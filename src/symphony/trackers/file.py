@@ -371,6 +371,9 @@ def issue_from_file(path: Path) -> Issue | None:
         updated_at=parse_iso_timestamp(front.get("updated_at"))
         or parse_iso_timestamp(_file_mtime_iso(path)),
         agent_kind=_parse_agent_kind(front),
+        task_type=str(front.get("task_type", "auto")).strip(),
+        model=str(front.get("model", "auto")).strip(),
+        reasoning_effort=str(front.get("reasoning_effort", "auto")).strip(),
         last_agent_kind=str(front.get("last_agent_kind") or "").strip().lower()
         or None,
         skills=normalize_skill_names(front.get("skills")),

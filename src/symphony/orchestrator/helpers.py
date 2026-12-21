@@ -202,6 +202,37 @@ def _is_auto_triage_todo_candidate(issue: Issue, cfg: ServiceConfig) -> bool:
     return bool(_AUTO_TRIAGE_ACCEPTANCE_RE.search(description))
 
 
+_SOL = "gpt-6.2-sol"
+_ASTRA = "gpt-6.3-astra"
+_EFFORTS = {
+    _SOL: ("low", "medium", "high", "xhigh", "max", "ultra"),
+    _ASTRA: ("low", "medium", "high"),
+}
+_TASK_PROFILES = {
+    "docs": (_SOL, "low"),
+    "implementation": (_SOL, "medium"),
+    "verification": (_SOL, "high"),
+    "investigation": (_ASTRA, "medium"),
+    "complex-debugging": (_ASTRA, "high"),
+}
+
+
+def _route_codex(cfg: ServiceConfig, issue: Issue) -> ServiceConfig:
+    if issue.task_type == "auto":
+        model, effort = cfg.codex.model or _SOL, cfg.codex.reasoning_effort
+    elif issue.task_type in _TASK_PROFILES:
+        model, effort = _TASK_PROFILES[issue.task_type]
+    else:
+        raise ConfigValidationError("unknown task_type", issue=issue.identifier)
+    if issue.model != "auto":
+        model = issue.model
+    if issue.reasoning_effort != "auto":
+        effort = issue.reasoning_effort
+    if model not in _EFFORTS or effort not in _EFFORTS[model]:
+        raise ConfigValidationError("unsupported Codex model or effort", issue=issue.identifier)
+    return replace(cfg, codex=replace(cfg.codex, model=model, reasoning_effort=effort))
+
+
 def _config_for_issue_agent(cfg: ServiceConfig, issue: Issue) -> ServiceConfig:
     """Return a per-worker config with the ticket's backend override applied.
 
@@ -217,6 +248,8 @@ def _config_for_issue_agent(cfg: ServiceConfig, issue: Issue) -> ServiceConfig:
             issue=issue.identifier,
         )
     kind = cfg.agent.kind_for_state(issue.state, pin)
+    if kind == "codex" and cfg.codex.routing == "sol-astra":
+        cfg = _route_codex(cfg, issue)
     if kind == cfg.agent.kind:
         return cfg
     return replace(cfg, agent=replace(cfg.agent, kind=kind))

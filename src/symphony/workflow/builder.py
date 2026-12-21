@@ -468,7 +468,11 @@ def build_service_config(
     codex_raw = cfg.get("codex") or {}
     if not isinstance(codex_raw, dict):
         codex_raw = {}
+    routing = codex_raw.get("routing", "disabled")
+    if routing not in ("disabled", "sol-astra"):
+        raise ConfigValidationError("codex.routing must be disabled or sol-astra")
     codex = CodexConfig(
+        routing=routing,
         command=_as_str(codex_raw.get("command"), DEFAULT_CODEX_COMMAND) or DEFAULT_CODEX_COMMAND,
         approval_policy=codex_raw.get("approval_policy"),
         thread_sandbox=codex_raw.get("thread_sandbox"),

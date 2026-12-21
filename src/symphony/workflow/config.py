@@ -358,6 +358,7 @@ class CodexConfig:
     # Empty leaves model selection to the installed Codex CLI.
     model: str = DEFAULT_CODEX_MODEL
     reasoning_effort: str = DEFAULT_CODEX_REASONING_EFFORT
+    routing: str = "disabled"
 
 
 @dataclass(frozen=True)

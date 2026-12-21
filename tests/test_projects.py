@@ -219,6 +219,9 @@ def test_create_bootstraps_sibling_repo_and_initial_commit(
     workflow = (target / "WORKFLOW.md").read_text()
     assert "defaults: standard" in workflow
     assert "root: ~/symphony_workspaces/demo" in workflow
+    assert "routing: sol-astra" in workflow
+    assert "model: gpt-6.2-sol" in workflow
+    assert "reasoning_effort: medium" in workflow
     assert "port: 10010" in workflow
     assert (target / "AGENTS.md").is_file()
     assert not (target / "docs").exists()

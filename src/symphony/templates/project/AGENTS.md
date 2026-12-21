@@ -16,3 +16,18 @@ ticket's `state:` frontmatter names its board column.
   a worker worktree between turns; that discards in-progress work.
 - If created with `--with-skill`, `skills/symphony-skill/SKILL.md` is the
   operator router. `.claude/skills/` links to that canonical skill directory.
+
+## Codex task routing
+
+When `codex.routing: sol-astra` is enabled, set `task_type` in each new
+Markdown ticket. Use `docs` for writing (Sol low), `implementation` for
+routine changes (Sol medium), `verification` for detailed checks (Sol high),
+`investigation` for tracing behavior (Astra medium), or `complex-debugging`
+for multi-component failures (Astra high). Missing or `auto` uses the workflow
+model and effort. No classification is inferred from free text.
+
+Optional ticket fields `model` and `reasoning_effort` override the selected
+values independently. Both gpt-6.2-sol and gpt-6.3-astra accept low, medium,
+high. Only Sol also accepts xhigh, max, ultra. Use `routing: disabled` under
+`codex` to restore the standard workflow. Use the routing-enabled Symphony
+checkout for both project creation and execution.
