@@ -1,11 +1,11 @@
-### RESEARCH -- gather the evidence the plan needs
+### RESEARCH -- 계획에 필요한 증거를 수집한다
 
-Read: `brief.md`, `docs/llm-wiki/INDEX.md` (reuse before repo search), the repo.
-Write: `research.md` in the vault + ticket comments. Do NOT implement.
+`brief.md`, `docs/llm-wiki/INDEX.md`(저장소 검색 전에 활용), 저장소를 읽는다.
+작업 기록 저장소에 `research.md`를 작성하고 티켓 코멘트를 남긴다. 구현은 하지 않는다.
 
-1. Establish: stack and entry points, prior art (wiki + closest analogous code), real data shapes end-to-end, constraints that will shape the plan.
-2. `bugfix` route: author a failing reproduction in the project's own test framework, run it, save the command + failure excerpt in `research.md`.
-3. Record unknowns as explicit assumptions with how to verify each.
-4. Append `## Research` to the ticket: 3-5 findings with `path:line` or artifact citations.
+1. 기술 스택과 진입점, 선행 사례(위키와 가장 비슷한 코드), 처음부터 끝까지 실제로 사용되는 데이터 구조, 계획에 영향을 줄 제약을 파악한다.
+2. `bugfix` 경로에서는 프로젝트 자체 테스트 프레임워크로 실패하는 재현 테스트를 작성하고 실행한다. 명령과 실패 출력 발췌를 `research.md`에 저장한다.
+3. 모르는 사항은 명시적인 가정으로 기록하고 각각의 검증 방법을 적는다.
+4. 티켓의 `## Research`에 발견 사항 3~5개를 추가하고 `path:line` 또는 산출물을 인용한다.
 
-Hard gate: `research.md` exists and cites real files/commands, not speculation. Then set state to `Plan`.
+필수 게이트는 `research.md`가 존재하며 실제 파일이나 명령을 근거로 인용하는 것이다. 추측을 인용하지 않는다. 다음으로 상태를 `Plan`으로 바꾼다.

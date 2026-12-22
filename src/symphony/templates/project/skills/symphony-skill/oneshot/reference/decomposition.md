@@ -1,176 +1,162 @@
-# Decomposition heuristics — turning one prompt into N tickets
+# 작업 분해 요령 및 프롬프트 하나를 티켓 N개로 나누는 방법
 
-The Plan lane is the only lane that decides what tickets exist. Quality of
-decomposition is the upper bound on quality of delivery — if the Plan lane
-ships a bad ticket map, no amount of clever Build/Verify/QA work fixes it.
+어떤 티켓을 만들지 결정하는 레인은 Plan뿐입니다. 작업 분해의 품질이 납품 품질의
+상한을 정합니다. Plan 레인에서 티켓을 잘못 구성하면 Build/Verify/QA에서 아무리
+잘 작업해도 만회할 수 없습니다.
 
-## Route before slicing
+## 작업을 나누기 전에 처리 경로 결정
 
-Plan must classify the request before creating tickets:
+Plan은 티켓을 만들기 전에 요청을 분류해야 합니다.
 
-- **Bugfix**: reproduction -> minimal fix -> regression verification.
-- **Feature/enhancement**: behavior contract -> implementation -> changed-flow
-  integration proof.
-- **Customer-facing app delivery**: product brief -> workflow slices ->
-  merged-target release verification.
-- **Release/integration only**: current merged state -> build/start/customer
-  flow proof -> delivery notes.
-- **Docs/config/tooling**: exact surface -> static or command proof ->
-  no-runtime-change rationale.
-- **Research/spike**: evidence gathering -> decision note -> follow-up ticket
-  list.
+- **버그 수정**: 재현 -> 최소 수정 -> 회귀 검증.
+- **기능 추가 및 개선**: 동작 계약 -> 구현 -> 변경된 흐름의 통합 증빙.
+- **고객용 앱 납품**: 제품 브리프 -> 워크플로별 작업 분할 -> 병합 대상의 릴리스 검증.
+- **릴리스 또는 통합만 수행**: 현재 병합 상태 -> 빌드, 시작, 고객 흐름 증빙 -> 납품 기록.
+- **문서/설정/도구**: 정확한 변경 범위 -> 정적 검사 또는 명령 실행 증빙 -> 런타임을 변경하지 않는 근거.
+- **조사/탐색 작업**: 증거 수집 -> 결정 기록 -> 후속 티켓 목록.
 
-Do not use the app-delivery pattern for every prompt. A bugfix ticket that
-requires a reproduction log should not be turned into market research; an app
-delivery ticket that needs customer workflows should not be sliced as isolated
-tables and screens.
+모든 프롬프트에 앱 납품 패턴을 적용하지 마십시오. 재현 로그가 필요한 버그 수정
+티켓을 시장 조사로 확대하거나, 고객 워크플로가 필요한 앱 납품 티켓을 서로
+분리된 테이블과 화면으로 나누지 마십시오.
 
-## The decomposition checklist (Plan lane runs this)
+## 작업 분해 체크리스트(Plan 레인에서 수행)
 
-For each candidate ticket:
+각 티켓 후보를 확인하십시오.
 
-0. **If this is app delivery, is the product defined?** — Before Build
-   tickets exist, create a product-readiness brief ticket. It must name the
-   target customer, core workflows, must-have features, non-goals, research
-   sources or assumptions, data/auth/deploy constraints, and the final
-   release-verification matrix. A pretty shell without the necessary customer
-   workflows is not complete.
-1. **Is it independently testable?** — A ticket whose tests need another
-   un-built ticket should be merged with that ticket OR sequenced via
-   `blocked_by`.
-2. **Is its spec self-contained?** — Worker reads only the ticket's
-   description + vault. If a third file is needed, add it to the spec.
-3. **Does it fit one context window?** — Rough rule: a Build ticket should
-   touch ≤5 files and ≤500 net lines. Bigger → split.
-4. **Does it own one contract?** — Each Build ticket owns one section of
-   `contracts.md`. Two tickets owning the same contract is a merge conflict
-   waiting to happen.
+0. **앱 납품이라면 제품이 정의되어 있습니까?** — Build 티켓을 만들기 전에
+   제품의 준비 상태를 정의하는 브리프 티켓을 생성하십시오. 대상 고객, 핵심
+   워크플로, 필수 기능, 범위 밖 항목, 조사 출처나 가정, 데이터·인증·배포 제약,
+   최종 릴리스 검증 매트릭스를 명시해야 합니다. 외형이 갖춰져도 필수 고객
+   워크플로가 빠져 있으면 완성으로 볼 수 없습니다.
+1. **독립적으로 테스트할 수 있습니까?** — 테스트하려면 아직 구현되지 않은 다른
+   티켓이 필요한 경우 해당 티켓과 합치거나 `blocked_by`로 작업 순서를 지정하십시오.
+2. **명세가 자체적으로 완결됩니까?** — 워커는 티켓 설명과 볼트만 읽습니다.
+   세 번째 파일이 필요하다면 명세에 추가하십시오.
+3. **컨텍스트 윈도우 하나에 들어갑니까?** — 대략적인 기준은 Build 티켓당
+   파일 5개 이하, 순변경 500줄 이하입니다. 더 크면 나누십시오.
+4. **계약 하나를 담당합니까?** — Build 티켓 하나가 `contracts.md`의 섹션
+   하나를 맡습니다. 두 티켓이 같은 계약을 맡으면 병합 충돌이 발생하기 쉽습니다.
 
-## Ticket descriptions are worker prompts
+## 티켓 설명이 워커 프롬프트가 됩니다
 
-The Plan lane must not create tickets whose description only says "read
-plan.md". A ticket can point at its plan section, but its board description
-must carry the minimum context needed for a fresh worker:
+Plan 레인은 설명이 “plan.md를 읽으십시오”뿐인 티켓을 생성하면 안 됩니다.
+티켓에서 해당 계획 섹션을 가리킬 수 있지만 보드 설명에는 새 워커가 작업할 때
+필요한 최소한의 맥락이 포함되어야 합니다.
 
 ```text
-Goal:
-- <one outcome>
+목표:
+- <결과 하나>
 
-Scope:
-- In: <files, flows, components, APIs>
-- Out: <nearby work to avoid>
+범위:
+- 포함: <파일, 흐름, 구성 요소, API>
+- 제외: <관련은 있지만 건드리지 않을 작업>
 
-Dependencies:
-- blocked_by: <ids or none>
-- Contract: <the contract section this ticket owns or consumes>
+의존성:
+- blocked_by: <ID 또는 없음>
+- 계약: <이 티켓이 담당하거나 사용하는 계약 섹션>
 
-Acceptance criteria:
-- WHEN <event> THEN <observable behavior>
-- IF <edge/error> THEN <observable behavior>
+수락 기준:
+- WHEN <이벤트> THEN <관찰 가능한 동작>
+- IF <경계 사례/오류> THEN <관찰 가능한 동작>
 
-Verification:
-- <focused command>
-- <integration/full-suite command if this ticket owns it>
+검증:
+- <범위가 좁은 검증 명령>
+- <이 티켓이 담당한다면 통합/전체 테스트 명령>
 
-Done evidence:
-- claim entry, verification entry, QA artifacts, or delivery.md section
+완료 증거:
+- 주장 기록, 검증 기록, QA 산출물 또는 delivery.md 섹션
 ```
 
-This follows the spec-first discipline: requirements are observable, design is
-separate from acceptance criteria, and tasks are small enough to verify
-independently. If a Build slice needs more than this, put the full detail under
-`## BUILD-N` in `plan.md` and summarize the exact anchor in the ticket.
+이는 명세 우선 원칙을 따릅니다. 요구 사항은 관찰 가능하고 설계와 수락 기준을
+구분하며 각 작업은 독립적으로 검증할 수 있을 만큼 작게 유지합니다. Build 작업에
+더 자세한 내용이 필요하면 `plan.md`의 `## BUILD-N` 아래에 세부 사항을 적고
+티켓에 정확한 위치를 요약하십시오.
 
-## Ticket numbering is task order
+## 작업 순서대로 티켓 번호를 지정합니다
 
-The Plan lane must treat ticket IDs as ordering metadata, not decoration.
-After writing the task table in `plan.md`, assign suffixes by walking that
-table from top to bottom. The first Build task is `BUILD-1`, the second is
-`BUILD-2`, and so on; the same applies to `VERIFY-N`, `QA-N`, `POLISH-N`, and
-`DELIVER-N` if there are multiple tickets in those lanes. Then create the
-kanban files in that same order. Do not sort by lane name, priority, or ease
-of implementation when assigning numbers.
+Plan 레인은 티켓 ID를 작업 순서를 나타내는 메타데이터로 다뤄야 합니다.
+`plan.md`에 작업 표를 작성한 뒤 위에서 아래로 읽으며 번호를 부여하십시오.
+첫 번째 Build 작업은 `BUILD-1`, 두 번째는 `BUILD-2`로 지정합니다. 해당 레인에
+티켓이 여러 개라면 `VERIFY-N`, `QA-N`, `POLISH-N`, `DELIVER-N`에도 같은
+규칙을 적용하십시오. 그런 다음 동일한 순서로 칸반 파일을 생성하십시오.
+번호를 지정할 때 레인 이름, 우선순위, 구현 난이도로 정렬하지 마십시오.
 
-## Common slice patterns by product type
+## 제품 유형별 일반적인 작업 분할 패턴
 
-### CRUD web app
+### CRUD 웹 앱
 ```
-DISCOVERY-1 Product brief + release matrix      (no deps)
-BUILD-1    Schema + migrations                  (deps: DISCOVERY-1)
-BUILD-2    Auth: signup/login/session           (deps: DISCOVERY-1, BUILD-1)
-BUILD-3    API: <resource> CRUD                 (deps: DISCOVERY-1, BUILD-1, BUILD-2)
-BUILD-4    Web UI: primary customer workflow    (deps: BUILD-3)
-BUILD-5    Web UI: secondary/edge workflows     (deps: BUILD-2, BUILD-3)
-BUILD-6    Final release runner + contract hashes (deps: BUILD-1..5)
-VERIFY-1   Merged-target release verification   (deps: BUILD-1..6)
-QA-1       Playwright golden + accessibility    (deps: VERIFY-1)
-DELIVER-1  Package + README + tag               (deps: VERIFY-1, QA-1)
-```
-
-`VERIFY-1` must run the declared app from the merged target branch, not just
-the current feature branch. It records install/build/start output, readiness
-checks, browser/API customer-flow proof, console/network/server errors, and a
-market-ready gap list. A startup failure such as no listening port or
-`curl 000` blocks delivery.
-If defects appear, `VERIFY-1` runs a defect-registration loop: create new
-Kanban bug tickets with repro evidence, expected behavior, fix boundary, and
-verification commands; add them as blockers; rerun merged-target verification
-after those blockers complete.
-
-For an application release, Plan writes
-`.oneshot/vault/release-contract.draft.yaml`, labels the release verifier
-`app-release`, labels the named delivery ticket `app-release-finalizer`, and
-creates a final Build slice that depends on the application/test slices. That
-Build slice creates the native runner, removes placeholders, writes the final
-repository-root `release-contract.yaml`, fills non-empty hashes from the final
-repo-relative runner bytes, and lands both before Verify. The verifier writes
-native results, artifacts, and the fixed
-`docs/<verifier>/qa/release-evidence.json` manifest only below that verifier's
-`qa/` directory, bound to the exact target SHA; it never edits the contract or
-runner. The host verifies declared runner sources at both the exact target
-commit and workspace. A repairable result is historical after Symphony creates grouped
-repairs and a fresh verifier; the finalizer waits for that new cycle rather
-than trusting an earlier ledger verdict.
-
-### CLI tool
-```
-BUILD-1  Core domain logic + unit tests   (no deps)
-BUILD-2  CLI surface (argparse/clap/etc)  (deps: BUILD-1)
-BUILD-3  Output formatting                (deps: BUILD-1)
-BUILD-4  Config loading (env/file)        (deps: BUILD-2)
-VERIFY-1 Integration tests + golden CLI   (deps: BUILD-*)
-DELIVER-1 README + man page + binary      (deps: VERIFY-1)
-```
-(no QA lane — `.is_browser_app` not set)
-
-### Static landing page
-```
-DISCOVERY-1 Audience + offer + conversion brief       (no deps)
-BUILD-1    Hero + nav + footer (semantic HTML)        (deps: DISCOVERY-1)
-BUILD-2    Section components                         (deps: BUILD-1)
-BUILD-3    Styling + responsive                       (deps: BUILD-2)
-BUILD-4    Build pipeline (vite/astro/etc)            (deps: BUILD-3)
-VERIFY-1   Merged-target browser + launch proof       (deps: BUILD-*)
-QA-1       Playwright cross-viewport + a11y           (deps: VERIFY-1)
-DELIVER-1  Deploy script + DNS notes                  (deps: VERIFY-1, QA-1)
+DISCOVERY-1 제품 개요 + 릴리스 매트릭스      (의존성 없음)
+BUILD-1    스키마 + 마이그레이션                  (의존: DISCOVERY-1)
+BUILD-2    인증: 가입/로그인/세션           (의존: DISCOVERY-1, BUILD-1)
+BUILD-3    API: <resource> CRUD                 (의존: DISCOVERY-1, BUILD-1, BUILD-2)
+BUILD-4    Web UI: 핵심 고객 작업 흐름    (의존: BUILD-3)
+BUILD-5    Web UI: 보조 작업 흐름과 경계 사례     (의존: BUILD-2, BUILD-3)
+BUILD-6    최종 릴리스 러너 + 계약 해시 (의존: BUILD-1..5)
+VERIFY-1   병합 대상 릴리스 검증   (의존: BUILD-1..6)
+QA-1       Playwright 대표 성공 경로 + 접근성    (의존: VERIFY-1)
+DELIVER-1  패키징 + README + 태그               (의존: VERIFY-1, QA-1)
 ```
 
-## Anti-patterns
+`VERIFY-1`은 반드시 병합 대상 브랜치에서 명시된 앱을 실행해야 합니다.
+현재 기능 브랜치에서만 실행해서는 안 됩니다. 설치·빌드·시작 출력, 준비 상태 확인,
+브라우저/API 고객 흐름 증빙, 콘솔·네트워크·서버 오류, 출시 준비에 필요한 미비점
+목록을 기록합니다. 수신 중인 포트가 없거나 `curl 000`이 발생하는 등 시작에 실패하면
+납품이 차단됩니다.
+결함이 발견되면 `VERIFY-1`에서 결함 등록 루프를 실행합니다. 재현 증빙,
+예상 동작, 수정 범위, 검증 명령을 담은 새 칸반 버그 티켓을 만들고 차단 요인으로
+추가한 다음 해당 티켓이 완료되면 병합 대상 검증을 다시 실행합니다.
 
-| Anti-pattern | Why it breaks | Fix |
+애플리케이션 릴리스에서 Plan은 `.oneshot/vault/release-contract.draft.yaml`을 작성하고,
+릴리스 검증 티켓에 `app-release` 라벨을, 지정된 납품 티켓에 `app-release-finalizer`
+라벨을 붙인 다음 앱과 테스트 작업에 의존하는 최종 Build 작업을 만듭니다. 해당
+Build 작업은 네이티브 러너를 만들고 자리표시자를 제거한 뒤 저장소 루트에 최종
+`release-contract.yaml`을 작성합니다. 저장소 상대 경로에 있는 최종 러너 파일의
+바이트로 비어 있지 않은 해시를 채우고 Verify 전에 러너와 계약을 모두 반영합니다.
+검증 티켓은 네이티브 실행 결과, 산출물, 고정된 `docs/<verifier>/qa/release-evidence.json`
+매니페스트를 자신의 `qa/` 디렉터리 아래에만 작성하고 정확한 대상 SHA에 연결합니다.
+검증 담당자는 계약이나 러너를 수정하지 않습니다. 호스트는 정확한 대상 커밋과
+작업 공간 양쪽에서 명시된 러너 소스를 검증합니다. Symphony가 관련 수정 티켓과
+새 검증 티켓을 생성하면 수정 가능한 결과는 과거 이력이 됩니다. 최종 처리 티켓은
+새 사이클이 완료될 때까지 기다립니다.
+
+### CLI 도구
+```
+BUILD-1  핵심 도메인 로직 + 단위 테스트   (의존성 없음)
+BUILD-2  CLI 인터페이스 (argparse/clap/etc)  (의존: BUILD-1)
+BUILD-3  출력 형식 지정                (의존: BUILD-1)
+BUILD-4  설정 불러오기(환경 변수/파일)        (의존: BUILD-2)
+VERIFY-1 통합 테스트 + CLI 대표 흐름   (의존: BUILD-*)
+DELIVER-1 README + 매뉴얼 페이지 + 바이너리      (의존: VERIFY-1)
+```
+(QA 레인은 사용하지 않으며 `.is_browser_app`을 설정하지 않습니다.)
+
+### 정적 랜딩 페이지
+```
+DISCOVERY-1 대상 독자 + 제안 + 전환 목표 개요       (의존성 없음)
+BUILD-1    히어로 + 내비게이션 + 푸터(시맨틱 HTML)        (의존: DISCOVERY-1)
+BUILD-2    섹션 구성 요소                         (의존: BUILD-1)
+BUILD-3    스타일링 + 반응형 레이아웃                       (의존: BUILD-2)
+BUILD-4    빌드 파이프라인 (vite/astro/etc)            (의존: BUILD-3)
+VERIFY-1   병합 대상의 브라우저 동작과 실행 검증       (의존: BUILD-*)
+QA-1       Playwright 뷰포트별 검증 + 접근성           (의존: VERIFY-1)
+DELIVER-1  배포 스크립트 + DNS 참고 사항                  (의존: VERIFY-1, QA-1)
+```
+
+## 피해야 할 패턴
+
+| 피해야 할 패턴 | 문제가 되는 이유 | 해결 방법 |
 |--------------|---------------|-----|
-| One giant BUILD-1 "implement everything" | No parallelism; verify lane has nothing to compare against | Split per layer or per route |
-| Build tickets call each other's internals | Re-introduces sequential dependency | Talk only via `contracts.md` |
-| QA ticket created before any Build ticket | Nothing to test; QA worker idles or hallucinates | QA `blocked_by` all relevant Build tickets |
-| Verify ticket per Build ticket | Ledger fragmentation; can't see integration failures | One Verify ticket per release; runs full suite |
-| "Polish" used as catchall for missed work | Polish balloons; brief.md gets re-litigated | Polish only addresses verified findings; new scope → new ticket |
+| “모든 것을 구현”하는 거대한 BUILD-1 하나 | 병렬로 진행할 수 없고 Verify 레인에 비교 기준이 없습니다. | 계층이나 경로 단위로 나누십시오. |
+| Build 티켓에서 서로의 내부 구현을 호출 | 순차 의존성이 다시 생깁니다. | `contracts.md`를 통해서만 상호 작용하십시오. |
+| Build 티켓을 만들기 전에 QA 티켓 생성 | 테스트할 대상이 없어 QA 워커가 대기하거나 결과를 지어냅니다. | QA의 `blocked_by`에 관련 Build 티켓을 모두 넣으십시오. |
+| Build 티켓별로 Verify 티켓 생성 | 원장이 분산되므로 통합 실패를 확인할 수 없습니다. | 릴리스당 Verify 티켓을 하나 두고 전체 테스트를 실행하십시오. |
+| 누락된 작업을 모두 “Polish”에서 처리 | Polish 범위가 커지고 brief.md를 다시 논의하게 됩니다. | Polish는 검증된 결과만 처리하고 새 범위는 새 티켓을 만드십시오. |
 
-## Sizing the Plan
+## Plan 범위 조정
 
-If decomposition produces >12 Build tickets, the Plan lane should *itself*
-split: produce a `plan-phase-1.md`, `plan-phase-2.md` and only spawn
-phase 1 tickets now. The Deliver gate of phase 1 then triggers a fresh
-Plan ticket for phase 2 (set `blocked_by` accordingly).
+작업 분해 결과 Build 티켓이 12개보다 많다면 Plan 레인 *자체를* 나누십시오.
+`plan-phase-1.md`와 `plan-phase-2.md`를 작성하고 지금은 1단계 티켓만 배정하십시오.
+1단계 Deliver 게이트가 2단계의 새 Plan 티켓을 시작하도록 `blocked_by`를 설정하십시오.
 
-This caps the in-flight surface area at ~10 active tickets, which is
-roughly the most a single Verify lane can hold in its head.
+이렇게 하면 동시에 진행하는 활성 티켓이 약 10개로 제한됩니다. 이는 Verify 레인
+하나가 동시에 파악할 수 있는 대략적인 최대치입니다.

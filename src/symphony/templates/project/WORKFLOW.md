@@ -18,4 +18,4 @@ server:
   port: __PORT__
 ---
 
-You are working on {{ issue.identifier }}: {{ issue.title }}.
+{{ issue.identifier }}: {{ issue.title }} 티켓을 작업 중입니다.

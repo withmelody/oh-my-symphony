@@ -1,6 +1,6 @@
-# WORKFLOW.md template
+# WORKFLOW.md 템플릿
 
-Replace placeholders `<...>` with your values. One file per service you want orchestrated.
+자리표시자 `<...>`를 실제 값으로 바꿉니다. 오케스트레이션할 서비스마다 파일 하나를 작성합니다.
 
 ```yaml
 ---
@@ -98,21 +98,21 @@ tui:
   language: en
 ---
 
-Service: **<svc-name>** (`<service-subdir>`). Base branch: `<base-branch>`. Branch prefix: `<branch-prefix>/`.
-Build gate (Verify stage): `<build-command>` (e.g. `./gradlew :build -x test` or `npm run build`).
+서비스는 **<svc-name>**(`<service-subdir>`)입니다. 기준 브랜치는 `<base-branch>`, 브랜치 접두사는 `<branch-prefix>/`입니다.
+Verify 단계에서는 빌드 관문으로 `<build-command>`를 실행합니다(예: `./gradlew :build -x test` 또는 `npm run build`).
 ```
 
-## Placeholders to fill
+## 채워야 할 자리표시자
 
-| Placeholder | Example |
+| 자리표시자 | 예시 |
 |-------------|---------|
 | `<service-subdir>` | `services/api-gateway` |
-| `<branch-prefix>` | `fix` or `feat` or `team-feat` |
+| `<branch-prefix>` | `fix`, `feat`, `team-feat` 중 하나 |
 | `<base-branch>` | `main`, `develop`, `release/x.y` |
-| `<protected-branch-1..N>` | `main`, `develop`, `release` — never let a ticket id match these |
-| `<build-command>` | service-specific build/test command |
+| `<protected-branch-1..N>` | `main`, `develop`, `release` 등. 티켓 ID가 이 중 하나와 일치하지 않도록 합니다. |
+| `<build-command>` | 서비스의 빌드 및 테스트 명령 |
 
-## After authoring
+## 작성 후 실행
 
 ```bash
 symphony doctor WORKFLOW.<svc>.md   # validates schema + hook env

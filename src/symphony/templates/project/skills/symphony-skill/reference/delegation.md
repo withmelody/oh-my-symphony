@@ -1,77 +1,69 @@
-# Delegating sub-tasks to Symphony
+# Symphony에 하위 작업 위임
 
-When the user gives a large task that decomposes into N independent
-sub-tasks, you (the main conversational agent) can offload each sub-task
-to Symphony rather than doing them inline. Each spawned worker runs in a
-**fresh LLM session** with its own context window — so the calling agent's
-context only carries the orchestration overhead, not all sub-implementations.
+사용자가 독립적인 하위 작업 N개로 나눌 수 있는 대규모 작업을 요청하면, 대화의 주
+에이전트인 여러분은 각 작업을 Symphony에 위임할 수 있습니다. 생성된 워커는 각자
+자체 컨텍스트 윈도우가 있는 **새 LLM 세션**에서 실행됩니다. 호출한 에이전트의
+컨텍스트에는 오케스트레이션에 필요한 내용만 들어갑니다.
 
-## Recipe
+## 절차
 
-1. **Frame the objective** before creating files: one goal, expected user or
-   operator outcome, constraints, out of scope, and proof commands. If the
-   request is really one small change, create one ticket instead of a board.
+1. 파일을 만들기 전에 **목표를 정의하세요**. 하나의 목표, 사용자나 오퍼레이터에게
+   기대되는 결과, 제약, 범위에서 제외할 사항, 증명 명령을 정리하세요. 요청이 작은
+   변경 하나라면 티켓 하나를 만드세요.
 
-   Classify the work type before decomposition. The ticket map should match the
-   job:
+   작업을 나누기 전에 유형을 분류하세요. 티켓 구성은 작업 유형에 맞춰야 합니다.
 
-   | Work type | First ticket owns | Final proof owns |
+   | 작업 유형 | 첫 티켓의 담당 범위 | 최종 증명의 담당 범위 |
    | --- | --- | --- |
-   | Bugfix | Reproduction, suspected area, failing test/log | Regression closes repro + focused suite |
-   | Feature/enhancement | Behavior contract and acceptance criteria | Integration for changed workflow |
-   | Customer-facing app delivery | Product brief and workflow matrix | Merged-target release verification |
-   | Release/integration only | Current merged state and release risks | Full launch/build/customer-flow proof |
-   | Docs/config/tooling | Exact affected surface and rollback risk | Static checks + no-runtime-change rationale |
-   | Research/spike | Unknowns, evidence plan, decision criteria | Decision note + follow-up ticket list |
+   | 버그 수정 | 재현, 의심 영역, 실패하는 테스트 또는 로그 | 회귀 검증으로 재현 문제가 해결되었음을 확인하고 해당 문제에 초점을 맞춘 테스트 모음 실행 |
+   | 기능 추가 또는 개선 | 동작 계약과 인수 기준 | 변경된 워크플로우의 통합 검증 |
+   | 고객용 앱 전달 | 제품 개요와 워크플로우 매트릭스 | 병합된 대상의 릴리스 검증 |
+   | 릴리스 또는 통합만 | 현재 병합 상태와 릴리스 위험 | 시작, 빌드, 고객 흐름 전체 증명 |
+   | 문서, 설정, 도구 | 영향을 받는 정확한 범위와 롤백 위험 | 정적 검사와 런타임 동작이 바뀌지 않는 근거 |
+   | 조사 또는 탐색 | 미확인 사항, 증거 수집 계획, 의사결정 기준 | 결정 기록과 후속 티켓 목록 |
 
-   Do not register product-discovery tickets for a narrow bugfix unless the bug
-   exposes a missing product contract. Do not register a single broad
-   `implement app` ticket when the work is customer-facing app delivery.
+   범위가 좁은 버그를 수정할 때는 제품 계약의 누락이 드러나는 경우에만 제품 탐색
+   티켓을 등록하세요. 고객용 앱을 전달하는 작업을 포괄적인 `implement app` 티켓
+   하나에 넣지 마세요.
 
-   For customer-facing app work, frame the product before the implementation
-   queue. Do not decompose straight into screens or tables. Capture:
+   고객용 앱 작업은 구현 대기열을 만들기 전에 제품을 정의하세요. 곧바로 화면이나
+   테이블 단위로 나누지 마세요. 다음을 기록하세요.
 
-   - target customer and the job they need done;
-   - comparable product or domain research used, with sources or explicit
-     assumptions when live research is unavailable;
-   - core customer workflows that must work end to end;
-   - must-have functionality, non-goals, and market-ready gaps;
-   - data, auth, permissions, security, deploy, and seed/demo-data assumptions;
-   - the declared launch path and final release verification command set.
+   - 대상 고객과 그들이 해결해야 하는 일
+   - 참고한 유사 제품 또는 도메인 조사와 출처. 실시간 조사를 할 수 없는 경우에는 명시적 가정
+   - 처음부터 끝까지 동작해야 하는 핵심 고객 워크플로우
+   - 필수 기능, 범위에서 제외할 목표, 출시 준비에 남은 격차
+   - 데이터, 인증, 권한, 보안, 배포, 시드 및 데모 데이터에 관한 가정
+   - 명시한 실행 경로와 최종 릴리스 검증 명령 모음
 
-2. **Decompose** the request into independent tickets, each with a
-   self-contained spec. Independence is critical: Symphony runs eligible
-   tickets concurrently up to `agent.max_concurrent_agents`. Use `blocked_by`
-   for real dependencies, and use ticket IDs to express FIFO order among
-   otherwise eligible tickets.
+2. 요청을 자체 명세가 있는 독립적인 티켓으로 **분할하세요**. Symphony는
+   `agent.max_concurrent_agents`에 지정된 수까지 실행 가능한 티켓을 동시에
+   처리하므로 독립성이 중요합니다. 실제 의존성은 `blocked_by`로 표시하고,
+   의존성 없이 실행 가능한 티켓 사이의 FIFO 순서는 티켓 ID로 나타내세요.
 
-   A good ticket slice has all of these:
+   잘 나눈 티켓은 다음 조건을 모두 충족합니다.
 
-   - independently testable without relying on unfinished work;
-   - one contract owner: a route, data model, CLI behavior, UI flow, or
-     integration boundary;
-   - small implementation surface: roughly <=5 files and <=500 net lines for a
-     Build ticket;
-   - explicit acceptance criteria, including edge/error cases;
-   - exact verification commands the worker can run.
+   - 진행 중인 다른 작업에 의존하지 않고 독립적으로 테스트할 수 있음
+   - 라우트, 데이터 모델, CLI 동작, UI 흐름, 통합 경계 중 하나의 계약을 책임짐
+   - 구현 범위가 작음. Build 티켓 기준 대략 파일 5개 이하, 순 변경 줄 수 500줄 이하
+   - 경계 사례와 오류 사례를 포함한 명시적인 인수 기준이 있음
+   - 워커가 실행할 수 있는 정확한 검증 명령이 있음
 
-   Bad slices: `misc cleanup`, `implement app`, `frontend polish`, or two
-   tickets that must edit the same behavior without an ordered dependency.
+   잘못 분할한 예로는 `misc cleanup`, `implement app`, `frontend polish` 또는
+   실행 순서를 지정하는 의존 관계 없이 같은 동작을 수정해야 하는 두 티켓이 있습니다.
 
-   For a new app or major product surface, the first ticket is a
-   product-readiness brief, not code. It owns the user research summary,
-   customer workflow map, feature inventory, and release acceptance matrix.
-   Build tickets consume that brief. A final release-verification ticket is
-   blocked by every Build ticket and proves the merged target branch runs as a
-   coherent product.
-   That release ticket is a loop: after prerequisite work is committed, pushed,
-   and merged, it runs full functionality QA on the merged target. If QA finds
-   defects, register new Kanban bug tickets with repro evidence, add them as
-   blockers, and loop until the merged target passes.
+   새 앱이나 제품의 주요 영역을 만드는 작업에서 첫 티켓은 제품 준비 상태 개요를
+   작성하며 코드 작업은 포함하지 않습니다. 사용자 조사 요약, 고객 워크플로우 지도, 기능 목록, 릴리스 인수
+   매트릭스를 맡습니다. Build 티켓은 해당 개요를 사용합니다. 최종 릴리스 검증
+   티켓은 모든 Build 티켓에 의존하며, 병합 대상 브랜치 전체가 하나의 제품으로
+   동작하는지 증명합니다.
+   릴리스 티켓은 반복해서 검증합니다. 선행 작업을 커밋, 푸시, 병합한 뒤 병합된
+   대상에서 전체 기능 QA를 실행합니다. QA에서 결함을 찾으면 재현 증거가 포함된
+   Kanban 버그 티켓을 새로 등록하고 차단 요인으로 추가하세요. 병합된 대상이
+   검증을 통과할 때까지 반복하세요.
 
-3. **Register** each as a Symphony ticket with a rich description (this
-   description is the only context the worker gets, plus the WORKFLOW.md
-   prompt template):
+3. 각 티켓을 상세한 설명과 함께 Symphony에 **등록하세요**. 워커에게 주어지는
+   컨텍스트는 이 설명과 WORKFLOW.md 프롬프트 템플릿입니다.
 
    ```bash
    symphony board new TASK-001 "<title>" \
@@ -79,17 +71,18 @@ context only carries the orchestration overhead, not all sub-implementations.
      --description "<full spec + acceptance criteria + file pointers>"
    ```
 
-   Number tickets in the same order you created the task list. Do not let a
-   later task receive a lower suffix, because the dispatcher treats
-   `TASK-001` as earlier work than `TASK-002` regardless of priority.
+   작업 목록을 만든 순서대로 티켓 번호를 붙이세요. 디스패처는 우선순위와 관계없이
+   `TASK-001`을 `TASK-002`보다 앞선 작업으로 취급하므로 뒤의 작업에 더 작은
+   번호를 주지 마세요.
 
-4. **Launch headless** (TUI requires a TTY you don't have):
+4. **헤드리스로 시작하세요**. TUI에는 현재 사용할 수 없는 TTY가 필요합니다.
 
    ```bash
    symphony ./WORKFLOW.md --port 9999 2>> log/symphony.log &
    ```
 
-5. **Poll for completion** at sensible intervals (don't tight-loop):
+5. 적절한 간격으로 **완료 여부를 폴링하세요**. 지나치게 짧은 간격으로 계속
+   확인하지 마세요.
 
    ```bash
    curl -s http://127.0.0.1:9999/api/v1/state \
@@ -97,162 +90,155 @@ context only carries the orchestration overhead, not all sub-implementations.
    symphony board ls --state Done
    ```
 
-6. **Collect results** by reading the `## Resolution` section of each
-   completed ticket file:
+6. 완료된 각 티켓 파일의 `## Resolution` 섹션을 읽고 **결과를 수집하세요**.
 
    ```bash
    symphony board show TASK-A
    ```
 
-## Ticket prompt template
+## 티켓 프롬프트 템플릿
 
-Use this shape for `--description`. Keep it compact but complete; the worker
-should not need the original chat.
+`--description`에 이 구성을 사용하세요. 간결하게 작성하되 필요한 내용을 모두
+포함하세요. 워커가 원래 대화 없이도 작업할 수 있어야 합니다.
 
 ```text
-Goal:
-- <one outcome in user/operator terms>
+목표:
+- <사용자 또는 오퍼레이터 관점의 결과 하나>
 
-Scope:
-- In: <files, flows, APIs, or components this ticket owns>
-- Out: <nearby work this ticket must not touch>
+범위:
+- 포함: <이 티켓이 맡는 파일, 흐름, API 또는 구성 요소>
+- 제외: <이 티켓이 건드리면 안 되는 인접 작업>
 
-Dependencies:
-- blocked_by: <ticket ids or "none">
-- Contracts to preserve: <public API, schema, prompt, CLI, UI behavior>
+의존성:
+- blocked_by: <티켓 ID 또는 "none">
+- 유지해야 하는 계약: <공개 API, 스키마, 프롬프트, CLI, UI 동작>
 
-Acceptance criteria:
-- WHEN <event> THEN <observable behavior>
-- IF <edge/error case> THEN <observable behavior>
+인수 기준:
+- <이벤트>가 발생하면 <관찰 가능한 동작>을 해야 함
+- <경계 또는 오류 사례>라면 <관찰 가능한 동작>을 해야 함
 
-Implementation notes:
-- Prefer existing helpers/patterns: <paths>
-- Avoid: <risky shortcut or unrelated refactor>
+구현 참고 사항:
+- 우선 사용할 기존 헬퍼나 패턴: <경로>
+- 피할 사항: <위험한 지름길이나 관련 없는 리팩터링>
 
-Verification:
-- <exact unit/integration command>
-- <lint/type/build command if relevant>
-- For app delivery: <merged-target start command + customer workflow smoke>
+검증:
+- <정확한 단위 또는 통합 테스트 명령>
+- <관련된 린트, 타입 검사 또는 빌드 명령>
+- 앱 전달의 경우: <병합 대상의 시작 명령과 고객 워크플로우 스모크 테스트>
 
-Done evidence:
-- Append a Resolution with changed files, tests run, and residual risk.
+완료 증거:
+- 변경한 파일, 실행한 테스트, 잔여 위험을 담은 Resolution을 추가하세요.
 ```
 
-If a dependency is real, add it to the ticket frontmatter after creation:
+실제 의존성이 있다면 티켓 생성 후 프론트매터에 추가하세요.
 
 ```yaml
 blocked_by:
   - TASK-001
 ```
 
-Symphony workers should still self-check blockers with
-`symphony board show <ID>` because frontmatter is advisory metadata, not a
-distributed lock.
+프론트매터는 참고용 메타데이터이므로 분산 잠금 역할을 하지 않습니다. Symphony
+워커는 여전히 `symphony board show <ID>`로 차단 요인을 직접 확인해야 합니다.
 
-## Application-development slice patterns
+## 애플리케이션 개발 티켓 분할 패턴
 
-For a typical app change, separate by behavior and proof surface:
-
-```text
-TASK-001  Product readiness brief + release matrix (no deps)
-TASK-002  Data model / migration / fixtures        (deps: TASK-001)
-TASK-003  Core service or API behavior + tests     (deps: TASK-001,TASK-002)
-TASK-004  Primary customer workflow UI + tests     (deps: TASK-001,TASK-003)
-TASK-005  Secondary workflow / edge states         (deps: TASK-001,TASK-003)
-TASK-006  Release verification on merged target    (deps: TASK-002..005)
-TASK-007  Delivery docs / changelog / commit prep  (deps: TASK-006)
-```
-
-The release-verification ticket is not a paperwork ticket. It checks out or
-uses the merged target branch after prior tickets land, runs install/build/start
-from a clean-ish operator path, waits for readiness, drives the core customer
-flows in a browser or API client, records console/network/server failures, and
-states whether the app is market-ready or which customer-critical gaps remain.
-If the app cannot start (`curl 000`, no listening port, failed build, missing
-env, broken seed data), the ticket blocks delivery instead of moving to Document.
-When this proof finds defects, register new Kanban bug tickets with
-reproduction steps, logs, expected behavior, fix boundary, and verification
-commands; add them to the release ticket's `blocked_by` and loop until the
-merged target passes.
-
-For a bug:
+일반적인 앱 변경은 동작과 검증할 범위를 기준으로 나누세요.
 
 ```text
-TASK-001  Reproduce failure with failing test/log (no deps)
-TASK-002  Minimal fix + focused tests             (deps: TASK-001)
-TASK-003  Regression verification + full suite    (deps: TASK-002)
+TASK-001  제품 준비 상태 개요와 릴리스 매트릭스 (의존성 없음)
+TASK-002  데이터 모델 / 마이그레이션 / 픽스처 (의존성: TASK-001)
+TASK-003  핵심 서비스 또는 API 동작과 테스트 (의존성: TASK-001,TASK-002)
+TASK-004  주요 고객 워크플로우 UI와 테스트 (의존성: TASK-001,TASK-003)
+TASK-005  보조 워크플로우 / 경계 상태 (의존성: TASK-001,TASK-003)
+TASK-006  병합 대상에서 릴리스 검증 (의존성: TASK-002..005)
+TASK-007  전달 문서 / 변경 이력 / 커밋 준비 (의존성: TASK-006)
 ```
 
-Bugfix ticket descriptions must include the observed failure, expected
-behavior, suspected area or "unknown", reproduction command/log, fix boundary,
-regression command, and what would still be `Not proven`. They should not ask
-the worker to redesign unrelated product flows.
+릴리스 검증 티켓은 서류 작업에 그치지 않고 실제 릴리스 동작을 확인합니다. 선행 티켓이 병합된 뒤 병합 대상
+브랜치를 체크아웃하거나 이미 체크아웃된 해당 브랜치를 사용합니다. 깨끗한 상태에 가까운 오퍼레이터
+환경에서 설치, 빌드, 시작을 실행하고 준비될 때까지 기다립니다. 브라우저나 API
+클라이언트에서 핵심 고객 흐름을 실행하고 콘솔, 네트워크, 서버 오류를 기록합니다.
+앱을 출시할 준비가 되었는지, 또는 고객에게 중요한 어떤 결함이 남았는지 명시합니다.
+앱을 시작할 수 없다면(`curl 000`, 수신 대기 포트 없음, 빌드 실패, 환경 설정 누락,
+시드 데이터 오류) 티켓은 전달을 차단하고 Document로 이동하지 않습니다.
+이 검증에서 결함을 찾으면 재현 절차, 로그, 기대 동작, 수정 범위, 검증 명령이 담긴
+Kanban 버그 티켓을 새로 등록하세요. 릴리스 티켓의 `blocked_by`에 추가하고 병합된
+대상이 통과할 때까지 반복하세요.
 
-For a bounded feature/enhancement:
+버그 수정의 경우 다음과 같이 나눕니다.
 
 ```text
-TASK-001  Behavior contract + acceptance matrix   (no deps)
-TASK-002  Implementation + focused tests          (deps: TASK-001)
-TASK-003  Changed-workflow integration proof      (deps: TASK-002)
+TASK-001  실패하는 테스트 또는 로그로 실패 재현 (의존성 없음)
+TASK-002  최소 수정과 관련 테스트 (의존성: TASK-001)
+TASK-003  회귀 검증과 전체 테스트 모음 (의존성: TASK-002)
 ```
 
-Feature tickets own one behavior change. If the change becomes a new product
-surface, route it through the app-delivery pattern instead of silently expanding
-scope.
+버그 수정 티켓의 설명에는 관찰한 실패, 기대 동작, 의심 영역 또는 "미확인",
+재현 명령과 로그, 수정 범위, 회귀 검증 명령, 검증 이후에도 `Not proven`으로
+남는 항목을 포함해야 합니다. 워커에게 관련 없는 제품 흐름의 재설계를
+요청하지 마세요.
 
-For browser UI:
+범위가 한정된 기능 추가 또는 개선의 경우 다음과 같이 나눕니다.
 
 ```text
-TASK-001  Product/customer workflow contract
-TASK-002  Data/API contract
-TASK-003  UI implementation
-TASK-004  Responsive/accessibility/browser QA
-TASK-005  Merged-app release proof
+TASK-001  동작 계약과 인수 매트릭스 (의존성 없음)
+TASK-002  구현과 관련 테스트 (의존성: TASK-001)
+TASK-003  변경한 워크플로우의 통합 증명 (의존성: TASK-002)
 ```
 
-One Verify ticket per release is usually better than one Verify ticket per
-Build ticket; it catches integration failures and keeps the evidence ledger in
-one place.
+기능 티켓은 동작 변경 하나를 담당합니다. 변경이 제품의 새 영역으로 커진다면
+범위를 별도 기록 없이 확대하지 말고 앱 전달 패턴을 적용하세요.
 
-## When this pattern wins
+브라우저 UI는 다음과 같이 나눕니다.
 
-- Large, parallelizable work (N independent features / fixes / migrations).
-- Each sub-task fits in a worker's context — the orchestrator can't help
-  if a sub-task itself is too big.
-- The user is happy to wait for a polling cycle rather than streaming
-  output.
+```text
+TASK-001  제품 및 고객 워크플로우 계약
+TASK-002  데이터 및 API 계약
+TASK-003  UI 구현
+TASK-004  반응형 디자인 / 접근성 / 브라우저 QA
+TASK-005  병합된 앱의 릴리스 증명
+```
 
-## When this pattern *doesn't* win
+보통 Build 티켓마다 Verify 티켓을 두는 것보다 릴리스마다 Verify 티켓 하나를
+두는 편이 좋습니다. 통합 과정의 실패를 잡아내고 검증 증거를 한곳에 모을 수
+있습니다.
 
-- Sub-tasks have ordering dependencies you cannot encode with `blocked_by`.
-- The user expects real-time visibility into each sub-agent's reasoning
-  (Symphony exposes only event-level logs, not the agent's stream).
-- There is no callback / push notification — the calling agent must poll.
+## 이 패턴이 적합한 경우
 
-## Distinction from in-session TodoWrite
+- 병렬로 처리할 수 있는 대규모 작업. 예를 들어 독립된 기능, 수정, 마이그레이션이 N개인 경우
+- 각 하위 작업이 워커의 컨텍스트에 들어가는 경우. 하위 작업 자체가 너무 크면
+  오케스트레이터로 해결할 수 없습니다.
+- 사용자가 스트리밍 출력을 바로 확인할 필요 없이 다음 폴링 주기까지 기다릴 수 있는 경우
 
-| Aspect       | Claude Code TodoWrite                  | Symphony delegation                       |
+## 이 패턴이 적합하지 않은 경우
+
+- 하위 작업의 순서 의존성을 `blocked_by`로 표현할 수 없는 경우
+- 사용자가 각 하위 에이전트의 추론을 실시간으로 보기를 기대하는 경우. Symphony는
+  이벤트 단위 로그만 표시하며 에이전트의 스트림은 공개하지 않습니다.
+- 콜백이나 푸시 알림이 필요한 경우. Symphony는 둘 다 제공하지 않으므로 호출한 에이전트가 직접 폴링해야 합니다.
+
+## 세션 내 TodoWrite와의 차이
+
+| 항목 | Claude Code TodoWrite | Symphony 위임 |
 |--------------|----------------------------------------|-------------------------------------------|
-| Execution    | same agent, same session               | N separate subprocesses, fresh sessions   |
-| Context      | within calling agent's context         | each worker has its own context           |
-| Sync         | synchronous, inline                    | asynchronous, polling required            |
-| Best for     | steps within one conversation          | independent work units, large fan-out     |
+| 실행 | 같은 에이전트의 같은 세션 | 서로 다른 하위 프로세스 N개, 각각 새 세션 |
+| 컨텍스트 | 호출한 에이전트의 컨텍스트 안 | 워커별 별도 컨텍스트 |
+| 동기화 | 동기 방식으로 세션 내 실행 | 비동기 방식으로 폴링 필요 |
+| 적합한 작업 | 한 대화 안의 여러 단계 | 병렬로 폭넓게 분산할 독립 작업 단위 |
 
-The two compose: one Symphony worker can use TodoWrite internally to
-track the sub-steps of *its* sub-task.
+두 방식을 함께 사용할 수 있습니다. Symphony 워커 하나가 내부적으로 TodoWrite를
+사용해 *자신의* 하위 작업 단계를 추적할 수 있습니다.
 
-## Quality of decomposition matters more than mechanism
+## 분할 방식의 품질이 메커니즘보다 중요합니다
 
-Symphony will faithfully run whatever you put in front of it. The hard
-part is human-side decomposition:
+Symphony는 입력한 작업을 그대로 실행합니다. 어려운 부분은 사람이 작업을 올바르게
+나누는 일입니다.
 
-- Each ticket's `description` should read like a self-contained spec:
-  acceptance criteria, file pointers, test commands, dependencies, and proof.
-  The worker has no conversation history.
-- Avoid sub-tasks that require shared in-memory state. If two tickets
-  must agree on a schema, write the schema down in a third ticket (or in
-  a file the workspace will pick up via `after_create`) before launching
-  them.
-- Time-box experiments: start with `agent.max_turns: 5` and `agent.max_concurrent_agents: 1`
-  while validating the decomposition. Crank up only after seeing a clean
-  run.
+- 각 티켓의 `description`은 독립적인 명세로 읽혀야 합니다. 인수 기준, 관련 파일,
+  테스트 명령, 의존성, 증거를 넣으세요. 워커는 대화 기록을 볼 수 없습니다.
+- 메모리에 공유 상태가 필요한 하위 작업을 피하세요. 두 티켓이 같은 스키마를 따라야
+  한다면 실행하기 전에 세 번째 티켓이나 작업 공간이 `after_create`에서 불러올
+  파일에 스키마를 기록하세요.
+- 실험에는 한도를 정하세요. 분할이 적절한지 검증하는 동안 `agent.max_turns: 5`와
+  `agent.max_concurrent_agents: 1`로 시작하세요. 정상 실행을 확인한 후에만
+  한도를 높이세요.

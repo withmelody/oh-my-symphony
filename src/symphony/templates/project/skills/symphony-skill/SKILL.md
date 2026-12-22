@@ -3,163 +3,146 @@ name: symphony-skill
 description: Single Symphony operator router for Kanban tickets, service/TUI runs, WORKFLOW.md and prompt config, lane customization, delegation, production-ready app delivery planning, OneShot runs, repo and monorepo bootstrap, and worker failure triage.
 ---
 
-# Using Symphony
+# Symphony 사용법
 
-Symphony is a polling orchestrator that reads Kanban tickets and runs a
-coding-agent CLI (Codex, Claude Code, Gemini, AGY/Antigravity, Kiro, OpenCode,
-Pi, or Prime Agent) against each ticket in an isolated workspace. This file is
-the single operator router: classify the request, load only the matching
-reference, then act.
+Symphony는 칸반 티켓을 주기적으로 읽고 티켓마다 격리된 워크스페이스에서
+코딩 에이전트 CLI(Codex, Claude Code, Gemini, AGY/Antigravity, Kiro, OpenCode,
+Pi 또는 Prime Agent)를 실행하는 오케스트레이터다. 이 파일은 오퍼레이터의
+단일 라우터다. 요청을 분류하고 해당 참조 문서만 읽은 뒤 작업한다.
 
-Start by reading the target `WORKFLOW.md` and one or two real `kanban/*.md`
-files. Symphony behavior is workflow-specific, and forks commonly customize
-lanes, prompts, hooks, workspace roots, and agent backends.
+먼저 대상 `WORKFLOW.md`와 실제 `kanban/*.md` 파일 한두 개를 읽는다.
+Symphony의 동작은 워크플로우마다 다르며 포크별로 레인, 프롬프트, 훅,
+워크스페이스 루트, 에이전트 백엔드를 사용자 정의하는 경우가 많다.
 
-## Route
+## 경로 선택
 
-State the route in one line, then open only the reference that route needs.
+어떤 경로를 사용할지 한 줄로 말하고 해당 경로에 필요한 참조 문서만 연다.
 
-| Signal | Route | Read |
+| 요청 유형 | 경로 | 읽을 파일 |
 | --- | --- | --- |
-| create/register projects, open hub, add/list/show/move tickets, start service/TUI/API | OPERATE | `reference/operations.md` |
-| edit `WORKFLOW.md`, agent kind, hooks, prompts, workspace, Slack hooks | CONFIGURE | `reference/workflow-config.md` |
-| rename lanes, add state prompts, change pipeline shape | CUSTOMIZE | `reference/customization.md` |
-| break a large request into Symphony board tickets | DELEGATE | `reference/delegation.md` |
-| one prompt should become a full evidence-gated delivery pipeline | ONESHOT | `oneshot/reference/operations.md` |
-| OneShot plan quality, ticket slicing, QA/PDF, vault, or lane gates | ONESHOT-DEEP | `oneshot/reference/decomposition.md`, then the needed OneShot reference |
-| bootstrap Symphony into another repo | BOOTSTRAP | `reference/bootstrapping.md` |
-| initialize or run the beginner autonomous development factory | FACTORY | `reference/factory.md` |
-| bootstrap isolated worktrees for a monorepo/polyrepo | MONOREPO | `monorepo/references/workflow-template.md` and `monorepo/scripts/setup-monorepo.sh` |
-| `worker_exit`, `hook_failed`, auth stall, blank TUI, stuck service | TRIAGE | `reference/troubleshooting.md` |
-| set up or debug Windows, macOS, Linux behavior | PLATFORM | `reference/platform-compat.md` |
-| `.gitignore` for Symphony-generated docs and logs | GITIGNORE | `reference/gitignore-recommendations.md` |
+| 프로젝트 생성/등록, 허브 열기, 티켓 추가/목록/조회/이동, 서비스/TUI/API 시작 | OPERATE | `reference/operations.md` |
+| `WORKFLOW.md`, 에이전트 종류, 훅, 프롬프트, 워크스페이스, Slack 훅 편집 | CONFIGURE | `reference/workflow-config.md` |
+| 레인 이름 변경, 상태 프롬프트 추가, 파이프라인 구조 변경 | CUSTOMIZE | `reference/customization.md` |
+| 큰 요청을 Symphony 보드 티켓으로 분해 | DELEGATE | `reference/delegation.md` |
+| 프롬프트 하나를 증거 게이트가 있는 전체 전달 파이프라인으로 전환 | ONESHOT | `oneshot/reference/operations.md` |
+| OneShot 계획 품질, 티켓 분할, QA/PDF, 작업 기록 저장소 또는 레인 게이트 | ONESHOT-DEEP | `oneshot/reference/decomposition.md`, 그다음 필요한 OneShot 참조 문서 |
+| 다른 저장소에 Symphony 설치 | BOOTSTRAP | `reference/bootstrapping.md` |
+| 초보자용 자율 개발 팩토리 초기화 또는 실행 | FACTORY | `reference/factory.md` |
+| 모노레포/폴리레포에 격리된 워크트리 초기 설정 | MONOREPO | `monorepo/references/workflow-template.md` 및 `monorepo/scripts/setup-monorepo.sh` |
+| `worker_exit`, `hook_failed`, 인증 지연, 빈 TUI, 서비스 멈춤 | TRIAGE | `reference/troubleshooting.md` |
+| Windows, macOS, Linux에서 설정하거나 문제 진단 | PLATFORM | `reference/platform-compat.md` |
+| Symphony가 생성하는 문서와 로그의 `.gitignore` 설정 | GITIGNORE | `reference/gitignore-recommendations.md` |
 
-Branch-specific subfolders under `oneshot/` and `monorepo/` intentionally do
-not have their own `SKILL.md`. They provide templates, scripts, and deep
-references for this router.
+`oneshot/`과 `monorepo/` 아래의 경로별 하위 폴더에는 의도적으로 별도의
+`SKILL.md`가 없다. 이 라우터가 사용하는 템플릿, 스크립트, 심화 참조 문서를 제공한다.
 
-## Core Model
+## 기본 동작
 
-- Keep the `oh-my-symphony` source checkout as the control plane, not a worker
-  project. Create or register a separate Git repository with `symphony project
-  create` / `symphony project add`, then operate it from the hub. Runtime and
-  doctor refuse a workflow in Symphony's own canonical Git repository.
-- The orchestrator reads ticket files and dispatches eligible work; the worker
-  agent edits the ticket file to move state and append reports.
-- Each ticket runs in its own workspace under `workspace.root` (default
-  `~/symphony_workspaces/<ID>`). The default hooks attach that directory as a
-  `git worktree` on `symphony/<ID>`, leaving the host working tree untouched.
-- Ticket IDs are an ordering contract. For multi-ticket work, create
-  `TASK-001`, then `TASK-002`, then `TASK-003` in task-list order; Symphony
-  sorts by stable numeric suffix before mutable fields like priority.
-- The default Verify prompt proves the `symphony/<ID>` branch would merge
-  cleanly into the configured target branch. The orchestrator performs the one
-  merge itself when the ticket reaches `Done`
-  (`agent.auto_merge_on_done`, default true).
+- `oh-my-symphony` 소스 체크아웃은 제어용으로 유지한다. 별도의 Git 저장소를
+  `symphony project create` / `symphony project add`로 생성하거나 등록한 뒤
+  허브에서 운영한다. 런타임과 doctor는 Symphony 자체의 정식 Git 저장소에 있는 워크플로우를 거부한다.
+- 오케스트레이터는 티켓 파일을 읽고 조건에 맞는 작업을 배정한다. 워커 에이전트는
+  티켓 파일을 수정해 상태를 전환하고 보고서를 추가한다.
+- 티켓마다 `workspace.root` 아래의 독립된 워크스페이스에서 실행된다(기본값
+  `~/symphony_workspaces/<ID>`). 기본 훅은 호스트 작업 트리를 건드리지 않고
+  이 디렉터리를 `symphony/<ID>`의 `git worktree`로 연결한다.
+- 티켓 ID는 처리 순서에 대한 계약이다. 여러 티켓을 만들 때는 작업 목록 순서대로
+  `TASK-001`, `TASK-002`, `TASK-003`을 생성한다. Symphony는 우선순위처럼
+  바뀔 수 있는 필드에 앞서 고정된 숫자 접미사로 정렬한다.
+- 기본 Verify 프롬프트는 `symphony/<ID>` 브랜치가 설정된 대상 브랜치에
+  충돌 없이 병합될 수 있음을 입증한다. 티켓이 `Done`에 도달하면 오케스트레이터가
+  직접 한 번 병합한다(`agent.auto_merge_on_done`, 기본값 true).
 
-## Board Ticket Quality Gate
+## 보드 티켓 품질 게이트
 
-Before registering more than one ticket, write the task list first, then check
-every entry against every rule below before you create any ticket file:
+티켓을 두 개 이상 등록한다면 먼저 작업 목록을 작성하고 파일을 생성하기 전에
+각 항목이 아래의 모든 규칙을 충족하는지 확인한다.
 
-- Work-type route: classify the request before ticket creation. Use the bugfix
-  shape for defects, feature/enhancement shape for bounded behavior changes,
-  app-delivery shape for customer-facing products, release-verification shape
-  for final integrated proof, docs/config shape for non-runtime edits, and
-  research/spike shape for unknowns. Do not force every task through the
-  product-delivery shape.
-- Independently testable: if tests require unbuilt work, merge the slice or
-  add `blocked_by`.
-- Self-contained prompt: the ticket description includes goal, scope, files,
-  acceptance criteria, tests, dependencies, and done evidence.
-- App-delivery work starts with discovery: target customer, core
-  workflows, must-have functionality, data/auth/deployment assumptions, and a
-  final merged-app release verification ticket.
-- Human Review history gate: every ticket that reaches Human Review must have
-  its final card/wiki/evidence record committed and pushed, with the remote SHA
-  recorded. If commit/push cannot be proven, the ticket belongs in Blocked, not
-  Human Review.
-- Final integration loop: after implementation tickets are committed, pushed,
-  and merged, the release-verification ticket runs full functionality QA on the
-  merged target. Any defect becomes a new Kanban bug ticket with repro evidence
-  and `blocked_by`; the release ticket loops until integration passes.
-- One contract owner: a ticket owns one behavior/API/data contract, not a
-  grab bag.
-- Small enough for one worker: rough limit <=5 files and <=500 net lines for a
-  Build ticket.
-- Ordered IDs: assign suffixes by walking the task list top to bottom, then
-  create files in that same order.
+- 작업 유형별 경로: 티켓을 만들기 전에 요청을 분류한다. 결함은 버그 수정,
+  범위가 정해진 동작 변경은 기능 개발/개선, 고객용 제품은 앱 전달, 최종 통합 검증은
+  릴리스 검증, 실행 동작에 영향이 없는 편집은 문서/설정, 불확실한 사항은 조사/탐색
+  유형을 사용한다. 모든 작업을 제품 전달 유형에 억지로 맞추지 않는다.
+- 독립적으로 테스트 가능: 아직 구현되지 않은 작업이 있어야 테스트할 수 있다면
+  작업 단위를 합치거나 `blocked_by`를 추가한다.
+- 독립적으로 이해할 수 있는 프롬프트: 티켓 설명에 목표, 범위, 파일, 수락 기준,
+  테스트, 의존성, 완료 증거를 포함한다.
+- 앱 전달 작업은 대상 고객, 핵심 흐름, 필수 기능, 데이터/인증/배포 가정,
+  병합된 앱의 최종 릴리스 검증 티켓을 확인하는 것부터 시작한다.
+- Human Review 이력 게이트: Human Review에 도달하는 모든 티켓은 최종 카드,
+  위키, 증거 기록을 커밋 및 푸시하고 원격 SHA를 기록해야 한다. 커밋/푸시를
+  입증할 수 없다면 티켓을 Blocked에 둔다.
+- 최종 통합 반복: 구현 티켓을 커밋, 푸시, 병합한 뒤 릴리스 검증 티켓이
+  병합된 대상을 상대로 전체 기능 QA를 실행한다. 발견한 결함은 재현 증거와
+  `blocked_by`를 갖춘 새 칸반 버그 티켓으로 만들고 통합을 통과할 때까지 릴리스 티켓에서 반복 검증한다.
+- 계약 담당자는 하나로 둔다. 티켓 하나는 하나의 동작/API/데이터 계약을 맡는다.
+- 워커 하나로 처리할 수 있는 크기: Build 티켓당 대략 파일 5개 이하, 순 변경 500줄 이하다.
+- 순서가 있는 ID: 작업 목록을 위에서 아래로 읽으며 접미사를 배정한 뒤 같은 순서로 파일을 생성한다.
 
-Ticket descriptions are worker prompts. Do not register vague tickets like
-`implement frontend`; register a bounded slice with observable checks.
+티켓 설명은 워커 프롬프트다. `implement frontend`처럼 모호한 티켓은
+등록하지 않는다. 관찰 가능한 검증 기준과 범위가 정해진 작업 단위를 등록한다.
 
-### Machine app-release gate
+### 자동 app-release 게이트
 
-Applies only to production application delivery:
+운영용 앱 전달에만 적용한다.
 
-- Write repository-root `release-contract.yaml`, label the verifier
-  `app-release`, and label the named delivery ticket `app-release-finalizer`.
-- The verifier writes strict `docs/<verifier>/qa/release-evidence.json` for the
-  exact current target and runs `symphony release check`; historical GREEN text
-  is never approval.
-- The target is the local branch tip. Synchronize it explicitly, because Symphony
-  does not fetch.
-- Labels opt in, while the host-owned SQLite generation and exact
-  verifier/finalizer run bindings remain authority across label loss.
-- A continuation in the same live run may proceed after approval; a restarted
-  approved verifier is reset to pending Verify and must produce fresh evidence.
-- Repairable file-board failures create grouped repairs plus a fresh verifier,
-  and startup cleanup uses a peer-fenced lease.
-- Remote tracker lifecycle mutation is unsupported: a labeled transition stops
-  before repair creation and an operator must rewind an already-advanced remote
-  card. Doctor neither warns about nor changes unselected remote workflows.
+- 저장소 루트에 `release-contract.yaml`을 작성하고 검증 티켓에 `app-release`,
+  지정된 전달 티켓에 `app-release-finalizer` 라벨을 붙인다.
+- 검증 티켓은 정확한 현재 대상을 기준으로 엄격한 형식의
+  `docs/<verifier>/qa/release-evidence.json`을 작성하고 `symphony release check`를 실행한다.
+  과거 GREEN 문구는 승인으로 인정하지 않는다.
+- 대상은 로컬 브랜치의 끝이다. Symphony는 fetch를 실행하지 않으므로 명시적으로 동기화한다.
+- 라벨로 적용을 선택한다. 라벨이 사라져도 호스트가 관리하는 SQLite 세대 정보와
+  정확한 검증/최종 처리 실행 연결을 기준으로 삼는다.
+- 같은 실행이 살아 있는 상태에서 이어가는 작업은 승인 후 진행할 수 있다.
+  승인된 검증 작업을 재시작하면 대기 중인 Verify로 초기화되며 새 증거를 제출해야 한다.
+- 수정 가능한 파일 보드 실패가 나면 수정 작업을 묶고 새 검증 티켓을 생성한다.
+  시작 시 정리에는 다른 실행 인스턴스와의 동시 작업을 차단하는 임대를 사용한다.
+- 원격 트래커의 수명 주기 변경은 지원하지 않는다. 라벨이 붙은 상태 전환은
+  수정 티켓을 만들기 전에 멈추며 이미 진행된 원격 카드는 오퍼레이터가 되돌려야 한다.
+  Doctor는 선택하지 않은 원격 워크플로우에 대해 경고하거나 변경하지 않는다.
 
-## Non-Negotiable Preflight
+## 필수 사전 점검
 
-Run this before launching or debugging a workflow:
+워크플로우를 시작하거나 문제를 진단하기 전에 아래 명령을 실행한다.
 
 ```bash
 symphony doctor ./WORKFLOW.md
 ```
 
-Fix FAIL lines first. Doctor catches the common launch blockers: port
-collisions, missing agent CLI, missing Pi auth, placeholder clone URLs,
-unwritable workspaces, and missing board directories.
+FAIL이 표시된 항목을 먼저 해결한다. Doctor는 흔한 시작 차단 요인인 포트 충돌,
+에이전트 CLI 누락, Pi 인증 누락, 자리표시자 클론 URL, 쓰기 불가능한 워크스페이스,
+누락된 보드 디렉터리를 찾아낸다.
 
-## Guardrails
+## 준수 사항
 
-- When bootstrapping Symphony into another project, copy the launcher scripts,
-  skill pointers, `docs/symphony-prompts`, and platform entry files. Do not
-  leave the operator with only a bare `WORKFLOW.md`; read
-  `reference/bootstrapping.md` for the exact bundle.
-- Preserve the shipped four active lanes (`Todo`, `In Progress`, `Verify`,
-  `Document`) unless the user explicitly requests a custom workflow or the deep
-  pipeline. For the 8-lane deep preset (`Intake → Research → Plan → Review →
-  Build → QA → Verify → Document`), apply it via the settings page or
-  `POST /api/v1/workflow/presets/apply` instead of hand-editing lanes. If you
-  change lanes by hand, update both `tracker.active_states` and
-  `prompts.stages`.
-- Pick the prompt flavor that matches the tracker:
-  `tracker.kind: file` uses `docs/symphony-prompts/file/...`;
-  `tracker.kind: linear` uses `docs/symphony-prompts/linear/...`.
-- Keep detailed lane behavior in `prompts.base` and `prompts.stages` files,
-  not in a huge inline `WORKFLOW.md` body.
-- Do not use `git reset --hard` in `before_run`; it can erase the agent's
-  previous-turn work before it is finalized.
+- 다른 프로젝트에 Symphony를 설정할 때는 실행 스크립트, 스킬 참조,
+  `docs/symphony-prompts`, 플랫폼별 진입 파일을 복사한다. `WORKFLOW.md` 하나만
+  남기지 않는다. 정확한 구성은 `reference/bootstrapping.md`를 읽는다.
+- 사용자가 사용자 정의 워크플로우나 심화 파이프라인을 명시적으로 요청하지 않으면
+  기본 제공 활성 레인 4개(`Todo`, `In Progress`, `Verify`, `Document`)를 유지한다.
+  8개 레인의 심화 프리셋(`Intake → Research → Plan → Review →
+  Build → QA → Verify → Document`)은 레인을 수동 편집하지 말고 설정 페이지 또는
+  `POST /api/v1/workflow/presets/apply`로 적용한다. 레인을 수동 변경하는 경우
+  `tracker.active_states`와 `prompts.stages`를 모두 갱신한다.
+- 트래커에 맞는 프롬프트 유형을 고른다.
+  `tracker.kind: file`은 `docs/symphony-prompts/file/...`을 사용하고
+  `tracker.kind: linear`는 `docs/symphony-prompts/linear/...`를 사용한다.
+- 자세한 레인 동작은 `prompts.base` 및 `prompts.stages` 파일에 둔다.
+  `WORKFLOW.md` 본문에 길게 넣지 않는다.
+- `before_run`에서 `git reset --hard`를 사용하지 않는다. 확정하기 전에 에이전트의 이전 턴 작업을 지울 수 있다.
 
-## Common Starts
+## 일반적인 시작 방법
 
-Beginner autonomous factory in a separate product repository:
+독립된 제품 저장소에서 초보자용 자율 개발 팩토리를 시작한다.
 
 ```bash
 symphony factory init ../my-app --agent opencode
 ```
 
-Continue with the FACTORY route for graph creation, Git initialization, and
-Doctor-gated startup. The advanced file workflow is available at
-`examples/advanced/WORKFLOW.file.example.md`.
+그래프 생성, Git 초기화, Doctor 검사를 거치는 시작 절차는 FACTORY 경로를 따른다.
+고급 파일 워크플로우는 `examples/advanced/WORKFLOW.file.example.md`에서 확인할 수 있다.
 
-Create a separate project or register an existing repository, then use the hub:
+별도의 프로젝트를 만들거나 기존 저장소를 등록한 다음 허브를 사용한다.
 
 ```bash
 symphony project create "My App" --path ../my-app
@@ -167,7 +150,7 @@ symphony project add /path/to/existing-repo
 symphony hub
 ```
 
-Add one file-board ticket and open the TUI from that project:
+파일 보드 티켓 하나를 추가한 뒤 해당 프로젝트에서 TUI를 연다.
 
 ```bash
 symphony board init ./kanban
@@ -175,12 +158,12 @@ symphony board new TASK-001 "<title>" --description "<spec>"
 symphony tui ./WORKFLOW.md
 ```
 
-For dependent multi-ticket work, use the validated flags: `--blocked-by`
-(repeatable), `--request REQ-<n>` grouping, and `--description-file PATH|-`.
-and inspect the DAG with `symphony board graph [--request REQ-n]`. Creation
-rejects unknown states, missing blockers, and dependency cycles.
+의존성이 있는 여러 티켓을 만들 때는 검증되는 옵션 `--blocked-by`(반복 가능),
+그룹 지정용 `--request REQ-<n>`, `--description-file PATH|-`를 사용한다.
+`symphony board graph [--request REQ-n]`으로 DAG를 확인한다. 알 수 없는 상태,
+누락된 차단 티켓, 순환 의존성이 있으면 생성이 거부된다.
 
-Run headless with service state:
+서비스 상태를 확인할 수 있는 헤드리스 모드로 실행한다.
 
 ```bash
 symphony service start ./WORKFLOW.md --port 9999
@@ -188,44 +171,40 @@ symphony service status ./WORKFLOW.md
 curl -s http://127.0.0.1:9999/api/v1/state | jq
 ```
 
-The `--port` (9999) root serves the built-in browsable admin web app
-(board, workflow editor, chat, stats, settings), not just the JSON API.
-**"Open the orchestrator" defaults to opening `http://127.0.0.1:9999/`**
-(`open`/`xdg-open`/`start`). There is no separate board viewer. The admin
-UI on the orchestrator port is the only board.
+`--port`(9999)의 루트에서는 JSON API와 함께 내장 관리 웹 앱(보드, 워크플로우
+편집기, 채팅, 통계, 설정)을 브라우저로 이용할 수 있다.
+**“오케스트레이터 열기”는 기본적으로 `http://127.0.0.1:9999/`를 여는 것이다**
+(`open`/`xdg-open`/`start`). 별도의 보드 뷰어는 없으며 오케스트레이터 포트의
+관리 UI가 유일한 보드다.
 
-Use `symphony service ...` for normal headless operation. It writes
-per-workflow run state under `.symphony/run/` and refuses duplicate starts for
-the same `WORKFLOW.md`, preventing two orchestrators from dispatching the same
-board.
+일반적인 헤드리스 운영에서는 `symphony service ...`를 사용한다. 워크플로우별
+실행 상태를 `.symphony/run/` 아래에 기록한다. 같은 `WORKFLOW.md`의 중복 시작을
+거부해 오케스트레이터 두 개가 같은 보드의 작업을 배정하지 않도록 한다.
 
-For smoke demos without an installed agent CLI, set `codex.command: python -m
-symphony.mock_codex`; see `reference/operations.md`.
+설치된 에이전트 CLI 없이 스모크 데모를 실행하려면 `codex.command: python -m
+symphony.mock_codex`로 설정한다. `reference/operations.md`를 참조한다.
 
-### Optional Slack notifications
+### 선택 사항인 Slack 알림
 
-Configure transition notifications when the operator requests them. Read `reference/workflow-config.md` for the Slack block, obtain the destination and selected states, and retain explicit authorization for posting. Omit the block when notifications are outside the requested setup.
+오퍼레이터가 요청하면 상태 전환 알림을 설정한다. `reference/workflow-config.md`에서 Slack 블록을 확인하고 알림을 보낼 곳과 대상 상태를 파악하며 게시에 대한 명시적 권한을 유지한다. 알림이 요청된 설정 범위를 벗어나면 블록을 생략한다.
 
-## Headless Triage Signals
+## 헤드리스 문제 진단 신호
 
-If a service appears stuck, read `log/symphony.log` and the JSON state. Useful
-events include:
+서비스가 멈춘 것처럼 보이면 `log/symphony.log`와 JSON 상태를 읽는다. 다음 이벤트를 확인한다.
 
-- `dispatch issue_id=...` - ticket picked up
-- `hook_completed hook=after_create` - workspace seeded
-- `agent_session_started session_id=` - backend CLI started
-- `agent_turn_completed turn=N total_tokens=...` - a turn finished
-- `agent_turn_failed ... stderr_tail=[...]` - backend failure; inspect stderr
-- `worker_exit reason=normal` - clean end-to-end completion
+- `dispatch issue_id=...` - 티켓을 배정했다
+- `hook_completed hook=after_create` - 워크스페이스를 초기화했다
+- `agent_session_started session_id=` - 백엔드 CLI를 시작했다
+- `agent_turn_completed turn=N total_tokens=...` - 한 턴을 마쳤다
+- `agent_turn_failed ... stderr_tail=[...]` - 백엔드 오류가 발생했다. stderr를 확인한다
+- `worker_exit reason=normal` - 전체 처리가 정상 완료되었다
 
-If `dispatch` appears but no `agent_session_started` follows within about a
-minute, inspect backend auth, command, and stdin behavior. See
-`reference/troubleshooting.md`.
+`dispatch`가 나타나고 약 1분 이내에 `agent_session_started`가 이어지지 않으면
+백엔드 인증, 명령, stdin 동작을 확인한다. `reference/troubleshooting.md`를 참조한다.
 
-## When Not To Use This Skill
+## 이 스킬을 사용하지 않는 경우
 
-- The user wants to write code inside a workspace Symphony already created for
-  them; handle it as a normal coding task using that agent backend's
-  conventions.
-- The user is asking general Linear API questions outside a Symphony workflow;
-  use the project README and upstream Linear docs instead.
+- 사용자가 Symphony에서 이미 만들어 준 워크스페이스 안에서 코드를 작성하려 한다면
+  해당 에이전트 백엔드의 규칙에 따라 일반 코딩 작업으로 처리한다.
+- 사용자가 Symphony 워크플로우와 무관한 일반 Linear API를 묻는다면
+  프로젝트 README와 Linear 공식 문서를 사용한다.

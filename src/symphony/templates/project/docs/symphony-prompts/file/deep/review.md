@@ -1,20 +1,19 @@
-### REVIEW -- red-team the plan before any build starts
+### REVIEW -- Build를 시작하기 전에 계획을 비판적으로 검토한다
 
-You are an adversary with fresh context. Read: `brief.md`, `research.md`, `plan.md`, `contracts.md`, the spawned tickets.
-Write: `review.md` in the vault + ticket comments. Do NOT edit the plan yourself and do NOT implement.
+새로운 컨텍스트에서 계획의 허점을 찾는다. `brief.md`, `research.md`, `plan.md`, `contracts.md`, 생성된 티켓을 읽는다.
+작업 기록 저장소에 `review.md`를 작성하고 티켓 코멘트를 남긴다. 계획을 직접 편집하거나 구현하지 않는다.
 
-1. Attack the plan concretely:
-   - Does it match the domain logic and the user's actual request?
-   - Are data shapes correct end-to-end (migrations, serialization, API contracts)?
-   - Missing or superfluous tickets? Untestable acceptance criteria? Hidden coupling between slices?
-   - Every hit under the request ticket's `## Trip-wires` (migration, deletion, public API, security, infra) is a mandatory objection candidate: either the plan handles it explicitly or it is an objection.
-2. Concrete objections -> append `## Objections` (one row each: objection, evidence, requested change) and set state back to `Plan`. Max 2 objection rounds; if a third would be needed, set state to `Human Review` instead.
-3. No blocking objections -> append the strongest surviving counterargument and why the plan holds, then write `verdict: PASS` as the last line of `review.md`.
+1. 계획의 문제점을 구체적으로 찾는다.
+   - 도메인 로직과 사용자의 실제 요청에 부합하는가?
+   - 데이터 구조가 처음부터 끝까지 올바른가(마이그레이션, 직렬화, API 계약)?
+   - 빠지거나 불필요한 티켓이 있는가? 테스트할 수 없는 수락 기준이나 작업 단위 간 숨은 결합이 있는가?
+   - 요청 티켓의 `## Trip-wires`에 해당하는 모든 사항(마이그레이션, 삭제, 공개 API, 보안, 인프라)은 반드시 이의 제기 후보로 검토한다. 계획에서 명시적으로 다루지 않으면 이의를 제기한다.
+2. 구체적인 이의가 있으면 `## Objections`에 항목마다 한 행씩 이의, 증거, 요청한 변경을 적고 상태를 `Plan`으로 되돌린다. 이의 제기는 최대 2회 가능하다. 세 번째가 필요하다면 `Human Review`로 바꾼다.
+3. 진행을 막는 이의가 없다면 남아 있는 가장 강한 반론과 계획이 여전히 타당한 이유를 추가하고 `review.md`의 마지막 줄에 `verdict: PASS`를 적는다.
 
-Hard gate before closing:
-
+종료 전 필수 게이트:
 ```bash
 grep -q '^verdict: PASS' "<vault>/review.md" || exit 1
 ```
 
-Then set state to `Done` -- this releases the spawned Build tickets.
+그 뒤 상태를 `Done`으로 바꾼다. 그러면 생성된 Build 티켓이 작업 가능 상태가 된다.

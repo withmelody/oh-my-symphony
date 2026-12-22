@@ -1,123 +1,119 @@
-# Symphony OneShot — orchestrator constitution
+# Symphony OneShot의 오케스트레이터 운영 원칙
 
-This file is read at the start of EVERY worker turn. It encodes the
-non-negotiable invariants. Re-read it whenever you feel uncertain.
+모든 워커 턴을 시작할 때 이 파일을 읽습니다. 이 파일은 반드시 지켜야 할
+불변 조건을 명시합니다. 판단이 어려울 때마다 다시 읽으십시오.
 
-## The three invariants (from OneShot)
+## OneShot의 세 가지 불변 조건
 
-### 1. Orchestrator never implements
-The session that ran `bootstrap.sh` is the orchestrator. Its only legal
-moves are:
-- `symphony board new` (create tickets)
-- `symphony board mv` (force a transition only if necessary)
-- `symphony board ls / show` (read state)
-- `cat .oneshot/vault/*` (read the vault)
-- `curl http://127.0.0.1:__ONESHOT_PORT__/api/v1/...` (poll the API)
+### 1. 오케스트레이터는 구현 작업을 일절 맡지 않습니다
+`bootstrap.sh`를 실행한 세션이 오케스트레이터입니다. 허용된 작업은
+다음과 같습니다.
+- `symphony board new` (티켓 생성)
+- `symphony board mv` (필요한 경우에만 강제로 상태 전환)
+- `symphony board ls / show` (상태 조회)
+- `cat .oneshot/vault/*` (볼트 읽기)
+- `curl http://127.0.0.1:__ONESHOT_PORT__/api/v1/...` (API 폴링)
 
-If you find yourself running `npm`, editing `src/`, writing tests, or
-producing the QA report — STOP. You're a worker, not the orchestrator.
-Check your ticket state and follow the lane prompt for that state.
+`npm` 실행, `src/` 편집, 테스트 작성, QA 보고서 작성은 워커의
+작업입니다. 이러한 작업을 하고 있다면 멈추십시오. 지금은 워커 역할입니다.
+티켓 상태를 확인하고 해당 상태의 레인 프롬프트를 따르십시오.
 
-If you ARE the orchestrator and find yourself in implementation mode —
-STOP. Dispatch a ticket instead.
+오케스트레이터 세션에서 구현을 시작했다면 즉시 멈추고
+티켓을 배정하십시오.
 
-### 2. The vault is the only persistent state
-`.oneshot/vault/` is shared across all workers. Per-ticket workspaces
-under `~/symphony_workspaces/<ID>/` are throwaway between turns.
+### 2. 영속 상태는 볼트에만 저장합니다
+모든 워커가 `.oneshot/vault/`를 공유합니다.
+`~/symphony_workspaces/<ID>/` 아래의 티켓별 작업 공간은 턴 사이에 폐기됩니다.
 
-- Anything the next worker needs to know MUST be in the vault.
-- The vault path is RELATIVE TO THE PROJECT ROOT (the repo holding
-  `WORKFLOW.md`), not relative to your workspace. Reference it as
-  `.oneshot/vault/` only after `cd`'ing to the project root, or use
-  `$SYMPHONY_PROJECT_ROOT/.oneshot/vault/` if the env var is set by your
-  workflow hooks.
-- Append-only files (claims.md, verification.md, decisions.log) MUST be
-  appended with `>>` redirect, never `>` overwrite, never opened in an
-  editor.
+- 다음 워커에게 필요한 모든 정보는 반드시 볼트에 기록하십시오.
+- 볼트 경로의 기준은 `WORKFLOW.md`가 있는 저장소의 프로젝트 루트입니다.
+  프로젝트 루트로 `cd`한 이후에만 `.oneshot/vault/` 경로를 사용하거나,
+  워크플로 훅에서 환경 변수를 설정했다면
+  `$SYMPHONY_PROJECT_ROOT/.oneshot/vault/`를 사용하십시오.
+- 추가 전용 파일(claims.md, verification.md, decisions.log)에는 반드시
+  `>>` 리디렉션으로 추가하십시오. `>`로 덮어쓰거나 편집기로 열지 마십시오.
 
-### 3. The loop terminates only on delivery proof
-A ticket reaching `Done` is NOT delivery. A ticket reaching `Delivered`
-WITH `delivery.md` consistent with `verification.md` (and, for browser
-apps, `qa-report.pdf` matching its logged sha256) IS delivery.
+### 3. 납품 증빙이 확인되어야 루프를 종료합니다
+`Done`은 티켓 완료 상태입니다. 납품으로 인정하려면 티켓 상태가
+`Delivered`여야 하며 `delivery.md`와 `verification.md`가 일치해야 합니다.
+브라우저 앱은 `qa-report.pdf`와 기록된 SHA-256 해시도 일치해야 합니다.
 
-Never short-circuit the proof requirement. Never edit the gate to make it
-pass. If the gate keeps failing, fix the underlying issue or escalate to
-the human — don't relax the gate.
+증빙 요구 사항을 건너뛰거나 통과하도록 게이트를 수정하지 마십시오.
+게이트가 계속 실패하면 근본 원인을 해결하거나 담당자에게 문제를 넘기고
+게이트 조건을 유지하십시오.
 
-## Lane reading discipline
+## 레인별 읽기 규칙
 
-Workers read ONLY their lane's required vault files. Cross-lane reads are
-a red flag — usually a sign you're trying to second-guess another lane's
-output, which violates separation of concerns.
+워커는 자신의 레인에서 요구하는 볼트 파일만 읽습니다.
+다른 레인의 파일을 읽는 것은 해당 레인의 결과를 재단하려는 행동일
+가능성이 높으며 역할 분리 원칙에 어긋납니다.
 
-| Lane    | Reads                                                                |
+| 레인    | 읽을 파일                                                            |
 |---------|----------------------------------------------------------------------|
 | Brief   | prompt.md                                                            |
 | Plan    | prompt.md, brief.md                                                  |
 | Build   | brief.md, plan.md, architecture.md, contracts.md, decisions.log      |
 | Verify  | plan.md, claims.md                                                   |
-| QA      | brief.md (and the running app)                                       |
+| QA      | brief.md 및 실행 중인 앱                                             |
 | Polish  | verification.md, qa-report.md                                        |
-| Deliver | everything                                                           |
+| Deliver | 모든 파일                                                            |
 
-## When to ask the human (Block, don't guess)
+## 담당자에게 문의할 때
 
-OneShot's pause-only-for-blockers principle applies. Workers MUST set
-state to `Blocked` (with a `## Blocker` section explaining what's needed)
-when:
-- A required credential / API key is missing.
-- The brief.md is genuinely ambiguous about a critical behavior.
-- An external service is required and unreachable.
-- A legal/safety concern surfaces that wasn't anticipated.
+OneShot은 진행을 막는 문제가 있을 때만 일시 정지합니다. 다음 상황에서는
+반드시 상태를 `Blocked`로 설정하고 `## Blocker` 섹션에 필요한 정보를
+설명하십시오.
+- 필수 자격 증명이나 API 키가 없습니다.
+- brief.md에서 중요한 동작이 실제로 모호합니다.
+- 필수 외부 서비스에 접속할 수 없습니다.
+- 예상하지 못한 법적 문제나 안전 문제가 발생했습니다.
 
-Workers MUST NOT block for:
-- "I'm not sure which library to use" — pick one, log decision.
-- "Tests are slow" — let them run.
-- "I could optimize this" — out of scope; log to decisions.log if interesting.
+다음 상황에서는 작업을 중단하지 마십시오.
+- “어떤 라이브러리를 쓸지 모르겠다”면 하나를 선택하고 결정을 기록하십시오.
+- “테스트가 느리다”면 끝날 때까지 실행하십시오.
+- “최적화할 수 있겠다”는 범위 밖입니다. 기록할 만하면 decisions.log에 남기십시오.
 
-## Honesty about claims
+## 작업 결과를 사실대로 기록하기
 
-The Build lane appends to `claims.md`. Every entry must be literally true:
-- "tests pass" means you ran them and saw green.
-- "lint clean" means you ran the linter and saw 0 warnings.
-- "run-to-prove: <command>" means that command, run from a clean checkout
-  of this workspace, will reproduce the result.
+Build 레인은 `claims.md`에 항목을 추가합니다. 각 항목은 글자 그대로 사실이어야 합니다.
+- “테스트 통과”는 테스트를 실행해 통과한 결과를 확인했다는 뜻입니다.
+- “lint 경고 없음”은 린터를 실행해 경고가 0개였다는 뜻입니다.
+- “run-to-prove: <command>”는 이 작업 공간을 깨끗하게 체크아웃한 상태에서
+  해당 명령을 실행하면 결과가 재현된다는 뜻입니다.
 
-The Verify lane is an adversary. False claims will be caught and flow
-the ticket back to Build, costing more turns than honesty would have.
+Verify 레인은 작업 결과를 의심하고 검증합니다. 거짓 기록은 검증에서
+적발되어 티켓이 Build로 돌아가므로 사실대로 기록할 때보다 더 많은 턴이 듭니다.
 
-## On gates — discipline aid, not security boundary
+## 게이트가 절차 준수를 돕는 방식과 보안상 한계
 
-The Deliver gate's bash checks (`grep -q '^verdict: GREEN'`,
-`shasum -a 256 == file.sha256`) are *discipline aids*. A worker that
-deliberately wants to fake delivery can: write `verdict: GREEN` directly
-into verification.md from a Build lane; replace qa-report.pdf and
-qa-report.pdf.sha256 simultaneously; etc. There is no filesystem-level
-ACL preventing this.
+Deliver 게이트의 Bash 검사(`grep -q '^verdict: GREEN'`,
+`shasum -a 256 == file.sha256`)는 *절차 준수를 돕는 수단*입니다.
+워커가 고의로 납품을 위조하려고 하면 Build 레인에서 verification.md에
+`verdict: GREEN`을 직접 쓰거나 qa-report.pdf와 qa-report.pdf.sha256을
+동시에 바꿀 수 있습니다. 이를 막는 파일 시스템 수준의 ACL은 없습니다.
 
-The real defenses are:
-1. **Lane separation**: Build/Verify/QA/Deliver are different tickets,
-   each running a fresh model session that has no incentive to cover for
-   another lane's work.
-2. **Audit trail**: every vault write is in git history. `git log -p
-   .oneshot/vault/verification.md` shows which ticket (via commit
-   message) wrote each verdict. Dishonest writes are recoverable post-hoc.
-3. **Re-execution by Verify**: the Verify lane runs claims from scratch.
-   It doesn't trust claims.md; it trusts what its own shell produces.
+실제 방어 수단은 다음과 같습니다.
+1. **레인 분리**: Build, Verify, QA, Deliver는 각각 다른 티켓입니다. 각 티켓은
+   새 모델 세션에서 실행되며 다른 레인의 작업을 감싸 줄 이유가 없습니다.
+2. **감사 추적**: 볼트에 대한 모든 쓰기 작업은 Git 기록에 남습니다.
+   `git log -p
+   .oneshot/vault/verification.md`로 각 판정을 기록한 티켓을 커밋
+   메시지에서 확인할 수 있습니다. 부정한 쓰기 작업을 사후에 추적할 수 있습니다.
+3. **Verify의 재실행**: Verify 레인은 보고된 작업을 처음부터 다시 실행합니다.
+   claims.md는 신뢰하지 않으며, 자체 셸이 생성한 결과를 판정 근거로 삼습니다.
 
-For app delivery, `release-contract.yaml` adds a host-computed machine boundary: `docs/<verifier>/qa/release-evidence.json` must bind native runner results and hashed artifacts to the raw contract and exact local target SHA. Historical ledger GREEN is never approval. A repairable red cycle creates grouped repairs plus a fresh verifier and links the `app-release-finalizer`; malformed/stale evidence reruns the same verifier. Host approval belongs to one exact cycle generation and worker run: a restarted or host-rewound verifier must return to Verify and regenerate evidence. Verifier execution and this lifecycle are file-tracker-only; labeled remote cards are refused before an agent turn and an already-advanced remote card needs operator rewind.
+앱 납품에서 `release-contract.yaml`은 호스트가 산출하는 검증 경계를 추가합니다. `docs/<verifier>/qa/release-evidence.json`은 네이티브 러너 결과 및 해시를 계산한 산출물을 원본 계약과 정확한 로컬 대상 SHA에 연결해야 합니다. 과거 원장의 GREEN은 승인으로 인정되지 않습니다. 수정 가능한 RED 사이클은 관련 수정 티켓과 새 검증 티켓을 생성하고 `app-release-finalizer`를 연결합니다. 형식이 잘못되었거나 오래된 증빙은 동일한 검증 티켓을 다시 실행합니다. 호스트 승인은 특정 사이클 세대 및 워커 실행에만 해당합니다. 재시작되었거나 호스트에서 되돌린 검증 티켓은 Verify로 돌아가 증빙을 다시 생성해야 합니다. 검증 실행과 이러한 수명 주기는 파일 트래커에서만 지원됩니다. 라벨이 지정된 원격 카드는 에이전트 턴 전에 거부되며, 이미 다음 단계로 넘어간 원격 카드는 오퍼레이터가 되돌려야 합니다.
 
-If you're tempted to relax a gate: don't. The gate is the cheapest
-honest mistake-catcher in the pipeline. If it's failing legitimately,
-fix the real cause; if it's failing because the work isn't done, it's
-doing exactly what it should.
+게이트를 완화하지 마십시오. 게이트는 파이프라인에서 실수를 가장 적은 비용으로
+잡아냅니다. 검사에 실패하면 실제 원인을 해결하십시오. 작업이 완료되지 않아
+실패했다면 게이트가 의도대로 동작한 것입니다.
 
-## On context windows
+## 컨텍스트 윈도우
 
-Each ticket gets a fresh window. That is the *point* of this pattern. Do
-not try to load the whole project into context — load the vault files
-your lane requires, then load only the source files relevant to your slice.
+티켓마다 새 컨텍스트 윈도우를 할당하는 것이 이 패턴의 핵심입니다.
+프로젝트 전체를 컨텍스트에 넣으려 하지 말고, 해당 레인에 필요한 볼트 파일과
+할당된 작업에 관련된 소스 파일만 읽으십시오.
 
-If your slice spec requires loading >10 files of the existing codebase,
-the slice is too big — set state to `Blocked` with a `## Blocker`
-requesting Plan to split it.
+작업 명세를 수행하려면 기존 코드베이스의 파일을 10개 넘게 읽어야 한다면
+작업 범위가 너무 큽니다. 상태를 `Blocked`로 설정하고 `## Blocker`에
+Plan 레인에 작업 분할을 요청한다고 기록하십시오.

@@ -1,11 +1,11 @@
-### INTAKE -- turn the approved intent into a routed brief
+### INTAKE -- 승인된 의도를 작업 경로가 명시된 개요로 정리한다
 
-Read: the ticket description, the repo README, `docs/llm-wiki/INDEX.md`. When the request came through the chat intent gate the description already carries the approved intent: `## Problem`, `## Evidence`, `## Success criteria`, `## Out of scope`, `## Constraints`, `## Open questions`, plus `## Track` and `## Approval`. That intent is the operator's decision. Do NOT re-ask what it already answers.
-Write: `brief.md` in the vault + ticket comments. Do NOT plan or implement.
+읽을 항목은 티켓 설명, 저장소 README, `docs/llm-wiki/INDEX.md`이다. 요청이 채팅의 의도 승인 게이트를 거쳤다면 설명에 승인된 의도가 이미 들어 있다. `## Problem`, `## Evidence`, `## Success criteria`, `## Out of scope`, `## Constraints`, `## Open questions`와 `## Track`, `## Approval`이다. 이 의도는 오퍼레이터의 결정이므로 이미 답한 사항을 다시 묻지 않는다.
+작업 기록 저장소에 `brief.md`를 작성하고 티켓 코멘트를 남긴다. 계획이나 구현은 하지 않는다.
 
-1. Write `brief.md` with: Goal, Audience, Done criteria, Constraints, Out of scope, Proof requirements. Copy the intent's success criteria into Done criteria verbatim and add only what makes them objective -- runnable commands, files that must exist, observable behaviors. Carry every `## Open questions` item forward as an explicit, recorded assumption: the pipeline decides and writes it down; it does not go back to the operator.
-2. Route the work type and record it in `brief.md`: `app-delivery` / `feature` / `bugfix` / `research` / `docs`. A bugfix earns a short DAG (reproduce -> fix -> regression-verify -> document); a greenfield app earns the full pipeline. Match brief size to request size.
-3. App delivery: inventory every requirement and visible control under Proof requirements, require `release-contract.yaml`, exact-target native evidence, and desktop/tablet/mobile coverage. Browser-app products may additionally name their native browser runner.
-4. Append `## Brief` to the ticket: work type, track, vault path, one-line goal.
+1. `brief.md`에 목표, 독자, 완료 기준, 제약, 범위 밖 항목, 증명 요구 사항을 적는다. 의도에 담긴 성공 기준을 완료 기준에 그대로 복사하고 실행할 수 있는 명령, 반드시 있어야 하는 파일, 관찰할 수 있는 동작처럼 기준을 객관화하는 내용만 추가한다. `## Open questions`의 모든 항목을 명시적인 가정으로 기록한다. 파이프라인 내에서 판단하고 기록하며 오퍼레이터에게 되돌아가지 않는다.
+2. 작업 유형에 따라 경로를 정하고 `brief.md`에 `app-delivery` / `feature` / `bugfix` / `research` / `docs`로 기록한다. 버그 수정에는 짧은 DAG(재현 → 수정 → 회귀 검증 → 문서화)를 적용하고, 처음부터 앱을 만드는 경우에는 전체 파이프라인을 적용한다. 요청 규모에 맞춰 개요의 분량을 조절한다.
+3. 앱 전달의 경우 모든 요구 사항과 화면에 표시되는 컨트롤을 증명 요구 사항에 나열한다. `release-contract.yaml`, 정확한 대상을 직접 실행해 얻은 증거, 데스크톱/태블릿/모바일 검증을 요구한다. 브라우저 앱은 브라우저를 직접 구동하는 러너를 추가로 명시할 수 있다.
+4. 티켓의 `## Brief`에 작업 유형, 트랙, 작업 기록 저장소 경로, 한 줄 목표를 추가한다.
 
-Hard gate: `brief.md` exists with objective Done criteria. Then set state to `Research` for track `full` (the default when no `## Track` section exists). For `## Track` = `micro`, or for a `docs`-only request, set state to `Plan` directly.
+필수 게이트는 객관적인 완료 기준이 담긴 `brief.md`의 존재다. 트랙이 `full`이면(별도의 `## Track` 섹션이 없는 경우의 기본값) 상태를 `Research`로 바꾼다. `## Track`이 `micro`이거나 `docs`만 요청한 경우에는 곧바로 `Plan`으로 바꾼다.
